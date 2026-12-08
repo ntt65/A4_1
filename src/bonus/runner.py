@@ -1,4 +1,8 @@
-"""Run the three bonus experiments on the same training split and queries."""
+"""Run the three bonus experiments on the same training split and queries.
+
+TF 변형 3종 비교, Okapi BM25 수작업 검증 및 검색 비교, 역색인 동치성·지연 시간 측정을
+실행하고 결과를 artifacts/bonus_metrics.json에 저장합니다.
+"""
 
 import json
 from pathlib import Path
@@ -27,6 +31,7 @@ QUERIES = [
 
 
 def _top_results(scores, top_k=5):
+    """점수 배열에서 상위 top_k 문서 ID와 점수를 JSON 직렬화 가능한 딕셔너리 리스트로 반환합니다."""
     return [
         {
             "doc_id": int(document_id),
@@ -37,6 +42,7 @@ def _top_results(scores, top_k=5):
 
 
 def _normalize_with_idf(counts, vectorizer, variant):
+    """단어 빈도 행렬에 TF 변형, 학습된 IDF, 영안전 L2 정규화를 순차 적용합니다."""
     apply_tf_variant(counts, variant)
     counts *= vectorizer.idf_
     norms = np.linalg.norm(counts, axis=1, keepdims=True)
@@ -45,6 +51,7 @@ def _normalize_with_idf(counts, vectorizer, variant):
 
 
 def _compare_tf_variants(vec, train_docs, y_train, test_docs, y_test, raw_matrix):
+    """raw, log, double TF 변형별 분류 성능과 Top-5 검색 결과 겹침 비율을 비교합니다."""
     results = {}
     test_counts = vec.count_matrix(test_docs)
     for variant in ("raw", "log", "double"):
@@ -71,6 +78,7 @@ def _compare_tf_variants(vec, train_docs, y_train, test_docs, y_test, raw_matrix
             flush=True,
         )
         del train_matrix, test_matrix, classifier
+    # raw 기준 Top-5 집합과 각 변형 Top-5 집합의 교집합 비율 계산
     for variant, variant_results in results.items():
         overlaps = {}
         for query in QUERIES:
@@ -82,6 +90,7 @@ def _compare_tf_variants(vec, train_docs, y_train, test_docs, y_test, raw_matrix
 
 
 def _benchmark_query(score_function, query_vector, repeats=3):
+    """워밍업 1회 후 점수 계산과 Top-5 선택 지연 시간의 중앙값(ms)을 측정합니다."""
     rank_scores(score_function(query_vector), 5)
     timings = []
     for _ in range(repeats):
@@ -92,6 +101,7 @@ def _benchmark_query(score_function, query_vector, repeats=3):
 
 
 def _compare_inverted_index(vec, train_docs, matrix):
+    """Dense 행렬 곱과 역색인 검색 간의 수치 동등성, Top-5 일치율 및 질의 지연을 비교합니다."""
     started = perf_counter()
     inverted = InvertedIndex(len(train_docs)).build_from_dense(matrix)
     build_seconds = perf_counter() - started

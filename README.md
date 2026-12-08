@@ -13,6 +13,64 @@ NumPy로 TF-IDF와 코사인 검색을 구현하고, 20 Newsgroups 네 카테고
 | 발표와 완료 상태 확인 | [발표 개요](docs/A4_1_presentation_outline.md), [실행 체크표](docs/repo_readme/docs_03_verification_and_checklists.md) |
 | 다운로드용 소스와 실측 근거 | [소스 ZIP](A4_1_complete_project_source.zip), [명령별 실행 기록](artifacts/verification_results.json), [노트북 실행 기록](artifacts/notebook_verification.json) |
 
+## 폴더 구조 및 파일 역할
+
+```text
+A4_1/
+├── A4_1_mission.ipynb               # 전처리·TF-IDF·검색·분류·Q&A·보너스를 통합한 단일 실행 노트북
+├── main.py                          # CLI(--query, --build-index, --train-classifier, --bonus) 및 search() 진입점
+├── verify_tfidf.py                  # NumPy TF-IDF 구현과 scikit-learn 참조 모델 수치 대조 스크립트
+├── audit_data.py                    # 로컬 코퍼스 개인정보 패턴 점검 및 공개 산출물/ZIP 검증 스크립트
+├── package_project.py               # 검증된 소스·문서·산출물로 배포용 ZIP(A4_1_complete_project_source.zip) 생성
+├── create_github_issues.py          # docs/github_issues.json 기준 GitHub 이슈 미리보기·동기화 스크립트
+├── requirements.txt                 # CLI·전체 테스트 실행용 Python 패키지 의존성
+├── requirements-notebook.txt        # 단일 노트북(A4_1_mission.ipynb) 독립 실행용 패키지 의존성
+├── IMPLEMENTATION_PLAN.md           # 전체 구현 단계 및 작업 계획 문서
+├── AGENTS.md                        # 저장소 작업 순서·커밋 규칙·Git 관리 지침
+├── src/                             # 핵심 검색·분류 파이프라인 패키지
+│   ├── dataset.py                   # 20 Newsgroups 로드, 로컬 캐시, 마스킹, 8:2 층화 분할
+│   ├── preprocess.py                # 불용어 로드(123개), 소문자화, 정규식 토큰화
+│   ├── tfidf.py                     # NumPy 기반 TF, smooth IDF, 영안전 L2 정규화 벡터라이저
+│   ├── search_engine.py             # 코사인 유사도 계산, Top-K 랭킹, 인덱스 저장/로드
+│   ├── classifier.py                # Logistic Regression 학습, 지표/혼동 행렬, 오분류 기여도 분석
+│   └── bonus/                       # 보너스 과제 확장 모듈
+│       ├── tf_variations.py         # Raw / Log / Double TF 변형 및 비교 실험
+│       ├── bm25.py                  # Okapi BM25 전체 스캔 및 역색인 스코어러
+│       ├── inverted_index.py        # TF-IDF 역색인 구축 및 희소 내적 검색
+│       └── runner.py                # 보너스 실험 일괄 실행 및 메트릭 JSON 저장
+├── resources/                       # 정적 리소스 및 출처 메타데이터
+│   ├── stopwords_en.txt             # 고정 영어 불용어 123개 목록 (a4-1-en-v1)
+│   └── data_sources.json            # 데이터셋 배포 출처·라이선스·체크섬 메타데이터
+├── scripts/                         # 보조 검증 및 Git 훅 스크립트
+│   ├── verify_notebook.py           # A4_1_mission.ipynb 셀 출력·독립성·전체 커널 실행 검증
+│   └── check_commit_message.py      # Conventional Commit 형식 및 이슈 번호 연결 검사
+├── tests/                           # unittest 기반 회귀 테스트 스위트
+│   ├── test_core.py                 # 전처리·TF-IDF·코사인 검색·분류기 핵심 동작 검증
+│   ├── test_bonus.py                # TF 변형·BM25·역색인 동치성 검증
+│   ├── test_notebook.py             # 노트북 구조·출력·비식별화 검증
+│   ├── test_data_audit.py           # 코퍼스 마스킹 및 데이터 무결성 검증
+│   ├── test_public_artifacts.py     # 공개 JSON·로그·ZIP 산출물 형식 검증
+│   ├── test_github_issues.py        # 이슈 카탈로그 스키마 및 중복 검증
+│   └── test_commit_message.py       # 커밋 메시지 검사 규칙 테스트
+├── artifacts/                       # 데이터 캐시, 실행 로그, 검증 JSON, 혼동 행렬 이미지
+│   ├── data_cache/                  # scikit-learn 20 Newsgroups 다운로드 캐시
+│   ├── run_logs/                    # CLI 실행 표준 출력 로그(verify_tfidf, search, classifier, bonus)
+│   ├── *.json                       # TF-IDF·분류·보너스·노트북·감사 실측 결과 JSON
+│   └── confusion_matrix.png         # 테스트셋 혼동 행렬 시각화 이미지
+├── docs/                            # 과제 원문 PDF, Q&A, 발표 자료, Git 워크플로 및 참고 문서
+│   └── repo_readme/                 # 아키텍처·프롬프트 로그·체크리스트·개발 타임라인 보조 문서
+└── web/                             # Vite + React + TypeScript 기반 웹 UI 프로토타입
+```
+
+| 구분 | 주요 파일/디렉터리 | 역할 |
+| --- | --- | --- |
+| 실행 진입점 | `main.py`, `verify_tfidf.py`, `A4_1_mission.ipynb` | CLI 검색/분류/보너스 실행, sklearn 대조 검증, 단일 노트북 통합 실행 |
+| 핵심 모듈 | `src/dataset.py`, `preprocess.py`, `tfidf.py`, `search_engine.py`, `classifier.py` | 데이터 로드·전처리·NumPy TF-IDF·코사인 Top-K 검색·분류기 평가 |
+| 보너스 모듈 | `src/bonus/` (`tf_variations.py`, `bm25.py`, `inverted_index.py`, `runner.py`) | TF 변형 3종, Okapi BM25, 역색인 가속 및 지연 시간 비교 |
+| 검증·품질 관리 | `tests/`, `scripts/`, `audit_data.py` | 회귀 테스트, 노트북 독립 실행 검증, 개인정보/공개 산출물 감사 |
+| 배포·문서·산출물 | `package_project.py`, `resources/`, `docs/`, `artifacts/` | 소스 ZIP 패키징, 불용어/출처 메타, Q&A/발표 문서, 실측 JSON/그래프 저장 |
+| 웹 프로토타입 | `web/` | 프론트엔드 UI 시연용 Vite + React + TypeScript 프로젝트 |
+
 ## 1. 구현 요약
 
 ### Windows PowerShell 빠른 실행

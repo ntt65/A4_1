@@ -1,3 +1,9 @@
+"""Logistic Regression 기반 문서 분류기 학습, 평가 및 오분류 마진 분석 모듈.
+
+TF-IDF 특징 행렬을 CSR 희소 행렬로 변환해 다중 클래스 분류를 수행하고,
+혼동 행렬 이미지(confusion_matrix.png)와 분류 지표·오분류 근거(classifier_metrics.json)를 저장합니다.
+"""
+
 import json
 from pathlib import Path
 
@@ -18,7 +24,9 @@ def train_and_evaluate_classifier(
     X_train, y_train, X_test, y_test, target_names,
     output_img=ROOT / "artifacts" / "confusion_matrix.png", test_docs=None, vectorizer=None,
 ):
+    """LogisticRegression을 학습·평가하고 혼동 행렬 PNG와 지표 JSON을 저장한 뒤 (모델, 정확도, Macro-F1, 혼동행렬)을 반환합니다."""
     clf = LogisticRegression(max_iter=1000, random_state=42)
+    # 환경별 BLAS 스레드 경합을 줄여 재현성과 안정성을 확보
     with threadpool_limits(limits=2):
         clf.fit(csr_matrix(X_train), y_train)
         y_pred = clf.predict(csr_matrix(X_test))
@@ -29,6 +37,7 @@ def train_and_evaluate_classifier(
     output_img = Path(output_img)
     output_img.parent.mkdir(parents=True, exist_ok=True)
 
+    # 혼동 행렬 히트맵 생성 및 저장
     fig, ax = plt.subplots(figsize=(9, 7), layout="constrained")
     image = ax.imshow(cm, cmap="Blues")
     fig.colorbar(image, ax=ax)
@@ -52,9 +61,11 @@ def train_and_evaluate_classifier(
     errors = []
     coefficients = clf.coef_
     intercepts = clf.intercept_
+    # 이진 분류일 때는 coef_/intercept_가 단일 행이므로 2클래스 대칭 형태로 확장
     if vectorizer is not None and len(clf.classes_) == 2:
         coefficients = np.vstack([-clf.coef_[0] / 2, clf.coef_[0] / 2])
         intercepts = np.array([-clf.intercept_[0] / 2, clf.intercept_[0] / 2])
+    # 오분류 상위 5건에 대해 예측/실제 클래스 간 결정 마진 기여도 분해
     for index in np.flatnonzero(y_pred != y_test)[:5]:
         example = {
             "test_doc_id": int(index),
@@ -90,6 +101,7 @@ def train_and_evaluate_classifier(
             "review_issue": "https://github.com/ntt65/A4_1/issues/8",
         },
     }
+    # 임시 파일 작성 후 atomic replace로 지표 JSON 손상 방지
     destination = output_img.with_name("classifier_metrics.json")
     temporary = destination.with_suffix(".json.tmp")
     temporary.write_text(

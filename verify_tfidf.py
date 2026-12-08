@@ -1,3 +1,9 @@
+"""직접 구현한 NumPy TF-IDF 벡터라이저와 scikit-learn 참조 모델 간 수치 동등성 검증 스크립트.
+
+어휘 사전·열 순서, 원시 TF 카운트, DF, smooth IDF, Train/Test/질의 TF-IDF 행렬의
+최대/평균 절대 오차를 검증하고 결과를 artifacts/tfidf_verification.json에 저장합니다.
+"""
+
 import json
 from pathlib import Path
 
@@ -13,9 +19,11 @@ ROOT = Path(__file__).resolve().parent
 
 
 def main():
+    """CustomTfidfVectorizer와 scikit-learn TfidfVectorizer를 대조 검증하고 결과를 저장합니다."""
     print("=== NumPy TF-IDF vs Scikit-learn ===", flush=True)
     (train_docs, _), (test_docs, _), _ = load_data()
     preprocessor = TextPreprocessor()
+    # 동일한 토크나이저를 전달해 어휘와 토큰 분할 조건을 일치시킴
     custom = CustomTfidfVectorizer(preprocessor).fit(train_docs)
     reference = TfidfVectorizer(
         analyzer=preprocessor.tokenize, smooth_idf=True,
@@ -35,6 +43,7 @@ def main():
         "train": train_docs, "test": test_docs,
         "queries": ["space satellite launch orbit", "graphics rendering", "", "the and", "zzzzzzunseenword"],
     }
+    # 대용량 밀집 행렬 동시 할당을 피하기 위해 64건 배치 단위로 오차 집계
     for name, docs in groups.items():
         maximum, error_sum, count = 0.0, 0.0, 0
         for start in range(0, len(docs), 64):
@@ -55,6 +64,7 @@ def main():
             "max_absolute_error": maximum, "mean_absolute_error": error_sum / max(count, 1),
         }
         print(f"{name}: shape={results[name]['shape']} max_error={maximum:.4e} mean_error={results[name]['mean_absolute_error']:.4e}", flush=True)
+    # 빈 문자열·불용어 전용·미등록어 입력이 영벡터로 유지되는지 확인
     assert np.all(custom.transform(["", "the and", "zzzzzzunseenword"]) == 0)
     result = {
         "status": "PASS", "threshold": 1e-6, "idf_max_error": idf_error,
