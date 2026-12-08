@@ -17,7 +17,17 @@ NumPy로 TF-IDF와 코사인 검색을 구현하고, 20 Newsgroups 네 카테고
 
 ### Windows PowerShell 빠른 실행
 
-프로젝트 루트에서 실행합니다. 기존 `.venv`가 있으면 그대로 사용하며, 아래처럼 가상환경의 Python 경로를 직접 지정하면 활성화 명령 없이 실행할 수 있습니다.
+프로젝트 루트에서 실행합니다. 기존 `.venv`가 있으면 그대로 사용하며, 아래처럼 가상환경의 Python 경로를 직접 지정하면 활성화 명령 없이 실행할 수 있습니다. 
+imac
+```bash
+/Users/mpeg46551/A4_1/.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python verify_tfidf.py
+.venv/bin/python main.py --query "space satellite launch orbit" --topk 5
+.venv/bin/python main.py --train-classifier
+.venv/bin/python main.py --bonus
+```
+
+win
 
 ```powershell
 cd D:\git\A4_1
@@ -301,3 +311,53 @@ Toy corpus `[[cat, sat, sat], [cat, dog], [dog]]`와 질의 `[cat, sat]`에서 $
 CLI 측정 기록의 인덱스 구축은 **0.463321초**였습니다. 우주 질의의 점수 계산과 Top-5 선택은 dense **24.0746ms**, 역색인 **0.3283ms**였습니다. 토큰화·벡터화 시간은 제외했고 BLAS 2스레드, 워밍업 후 3회 중앙값입니다. 이 시간은 해당 환경·실행의 측정값이며 전체 질의 분포의 지연을 대표하지 않습니다.
 
 Dense 점수 계산은 $O(N|V|)$이고, 이 구현의 역색인 점수 누적은 전체 점수 배열 초기화를 포함해 $O(N+P_Q)$입니다. $P_Q$는 질의어 posting의 총길이이며 이후 Top-K 선택·동점 정렬 비용이 추가됩니다. 자주 등장하는 단어는 후보가 많아집니다. 노트북은 TF-IDF뿐 아니라 BM25 전체 스캔·역색인도 각각 7개 질의에서 검증하며, 해당 실행 시간은 [노트북 실행 기록](artifacts/notebook_verification.json)의 `results.bonus`에서 확인할 수 있습니다.
+
+
+## 결과예시
+```bash
+mpeg46551@c6r5s8 A4_1 % /Users/mpeg46551/A4_1/.venv/bin/python -m pip install -r requirements.txt
+Successfully installed cloudpickle-3.1.3 contourpy-1.4.0 cycler-0.12.1 fonttools-4.69.1 joblib-1.6.0 kiwisolver-1.5.1 matplotlib-3.11.2 narwhals-2.30.0 numpy-2.5.4 packaging-26.4 pandas-3.1.2 pillow-13.0.0 pyparsing-3.3.3 python-dateutil-4.0.0 scikit-learn-1.9.1 scipy-1.18.1 seaborn-0.13.2 threadpoolctl-3.8.0 tzdata-2026.6
+
+[notice] A new release of pip is available: 26.1 -> 26.3
+[notice] To update, run: /Users/mpeg46551/A4_1/.venv/bin/python -m pip install --upgrade pip
+
+mpeg46551@c6r5s8 A4_1 % .venv/bin/python verify_tfidf.py
+=== NumPy TF-IDF vs Scikit-learn ===
+train: shape=[3029, 33297] max_error=2.3315e-15 mean_error=3.0568e-20
+test: shape=[758, 33297] max_error=8.3267e-16 mean_error=2.2134e-20
+queries: shape=[5, 33297] max_error=0.0000e+00 mean_error=0.0000e+00
+Vocabulary/TF/DF/IDF and Train/Test/query checks PASS; IDF error=0.0000e+00
+
+mpeg46551@c6r5s8 A4_1 % .venv/bin/python main.py --query "space satellite launch orbit" --topk 5
+=== Search Results for 'space satellite launch orbit' (Top 5) ===
+[1] Score: 0.4737 | Doc #1934: COMMERCIAL SPACE NEWS/SPACE TECHNOLOGY INVESTOR NUMBER 22 This is number twenty-two in an irregular series on commercial space activities. The comment
+[2] Score: 0.3076 | Doc #2609: The Space Calendar is updated monthly and the latest copy is available at ames.arc.nasa.gov in the /pub/SPACE/FAQ. Please send any updates or correcti
+[3] Score: 0.2954 | Doc #755: Brian Yamauchi asks: [Regarding orbital billboards...] Well, I had been collecting data for next edition of the Commercial Space News/Space Technology
+[4] Score: 0.2932 | Doc #2145: I've just read Richard Langley's latest "Navstar GPS Constellation Status". It states that the latest satellite was placed in Orbit Plane Position C-3
+[5] Score: 0.2701 | Doc #1725: .. One thing to recall. Putting a satellite as high as possible is one thing. Coming back to not only that altitude, but matching the position of it i
+
+mpeg46551@c6r5s8 A4_1 % .venv/bin/python main.py --train-classifier
+Train=3029 Test=758 Vocabulary=33297
+Matplotlib is building the font cache; this may take a moment.
+Classification Accuracy: 92.4802% | Macro-F1: 0.925329
+Confusion matrix (actual rows, predicted columns):
+[[179   4   8   0]
+ [  4 177  10   1]
+ [  5   5 178   3]
+ [  1   8   8 167]]
+Saved artifacts/confusion_matrix.png and classifier_metrics.json
+
+mpeg46551@c6r5s8 A4_1 % .venv/bin/python main.py --bonus
+Train=3029 Test=758 Vocabulary=33297
+[TF variant] raw
+  Accuracy=0.924802, Macro-F1=0.925329
+[TF variant] log
+  Accuracy=0.924802, Macro-F1=0.925139
+[TF variant] double
+  Accuracy=0.919525, Macro-F1=0.919962
+BM25 Toy Max Absolute Error: 1.1102e-16
+Inverted Index Max Absolute Error: 0.0000e+00
+Top-5 rank match: 100%
+Index build: 0.519165s
+Bonus measurements saved to /Users/mpeg46551/A4_1/artifacts/bonus_metrics.json
+```bash
