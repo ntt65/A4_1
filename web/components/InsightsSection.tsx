@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { QNA_INSIGHTS } from '../data/projectData';
+import { InsightInfographic } from './InsightInfographics';
+
+const ARCHITECTURE_STAGES = [
+  {
+    step: '01',
+    title: '데이터 정제 & 분할',
+    module: 'src/dataset.py',
+    detail: '3,894건 → 3,787건 · 층화 8:2 (3,029 / 758)',
+  },
+  {
+    step: '02',
+    title: '토큰화 & 불용어',
+    module: 'src/preprocess.py',
+    detail: '(?u)\\b\\w\\w+\\b · a4-1-en-v1 (123개)',
+  },
+  {
+    step: '03',
+    title: 'Smooth TF-IDF',
+    module: 'src/tfidf.py',
+    detail: '어휘 33,297 · L2 정규화 · 오차 2.33e-15',
+  },
+  {
+    step: '04',
+    title: '검색 & 분류',
+    module: 'search_engine · classifier',
+    detail: '내적 D @ q · Accuracy 92.48%',
+  },
+  {
+    step: '05',
+    title: '보너스 최적화',
+    module: 'src/bonus/',
+    detail: 'BM25 · 역색인 0.33ms (73.3× 단축)',
+  },
+];
+
+export function InsightsSection() {
+  const [activeId, setActiveId] = useState<string>(QNA_INSIGHTS[0].id);
+  const current = QNA_INSIGHTS.find((item) => item.id === activeId) ?? QNA_INSIGHTS[0];
+
+  return (
+    <section id="insights" className="border-b border-slate-800/80 py-16 lg:py-20">
+      <div className="mx-auto max-w-[1200px] px-6">
+        <div className="max-w-3xl">
+          <p className="text-xs font-medium text-sky-400">시스템 아키텍처 &amp; 기술 Q&amp;A 요약</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+            모듈 분리 설계와 Q1–Q5 핵심 검증 근거
+          </h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-slate-400">
+            전처리·벡터화·검색·분류를 독립 모듈로 분리해 Train 어휘와 IDF를 일관되게 재사용하며,
+            BoW 표현의 가능성과 문맥·부정어 손실 한계를 실측 데이터로 분석했습니다.
+          </p>
+        </div>
+
+        {/* 5-Stage Pipeline Architecture Flow */}
+        <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {ARCHITECTURE_STAGES.map((stage, idx) => (
+            <div
+              key={stage.step}
+              className="relative flex flex-col justify-between rounded-xl border border-slate-800 bg-[#111827] p-4"
+            >
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono font-semibold text-sky-400">{stage.step}</span>
+                  {idx < ARCHITECTURE_STAGES.length - 1 && (
+                    <span aria-hidden="true" className="hidden lg:inline font-mono text-slate-600">
+                      →
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-2 text-sm font-semibold text-slate-100">{stage.title}</h3>
+                <p className="mt-1 font-mono text-[11px] text-slate-400">{stage.module}</p>
+              </div>
+              <p className="mt-3 border-t border-slate-800/80 pt-2.5 text-xs text-slate-300 tabular-nums">
+                {stage.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Interactive Q1-Q5 + Bonus Explorer */}
+        <div className="mt-10 rounded-xl border border-slate-800 bg-[#111827]">
+          {/* Selector Tabs */}
+          <div
+            role="tablist"
+            aria-label="기술 Q&A 주제 선택"
+            className="flex flex-wrap gap-1 border-b border-slate-800 p-2"
+          >
+            {QNA_INSIGHTS.map((item) => {
+              const selected = item.id === current.id;
+              return (
+                <button
+                  key={item.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={selected}
+                  onClick={() => setActiveId(item.id)}
+                  className={`whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
+                    selected
+                      ? 'bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-500/40'
+                      : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="font-mono font-semibold mr-1.5">{item.code}</span>
+                  <span>{item.shortTitle}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Detail Panel */}
+          <div role="tabpanel" className="space-y-6 p-6 lg:p-8">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                  <span className="font-mono font-semibold text-sky-400">{current.code}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono">{current.modulePath}</span>
+                </div>
+
+                <h3 className="mt-2 text-xl font-semibold text-slate-50">{current.title}</h3>
+
+                <ul className="mt-5 space-y-3 text-sm leading-relaxed text-slate-300">
+                  {current.summaryPoints.map((point, index) => (
+                    <li key={index} className="flex items-start gap-3">
+                      <span className="mt-1 font-mono text-xs text-sky-400 shrink-0">
+                        0{index + 1}.
+                      </span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {current.caveat && (
+                  <div className="mt-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
+                    <span className="font-semibold text-amber-300">설계 한계 및 유의점: </span>
+                    {current.caveat}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col justify-between gap-4 border-t border-slate-800 pt-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+                {current.formula && (
+                  <div>
+                    <div className="text-xs font-medium text-slate-400">핵심 수식 및 규칙</div>
+                    <div className="mt-2 overflow-x-auto rounded-lg border border-slate-800 bg-[#090E1A] px-4 py-3 font-mono text-xs text-sky-300">
+                      {current.formula}
+                    </div>
+                    {current.formulaNote && (
+                      <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                        {current.formulaNote}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="border-t border-slate-800/80 pt-4">
+                  <div className="text-xs font-medium text-emerald-400">실측 검증 결과</div>
+                  <p className="mt-1.5 font-mono text-xs leading-relaxed text-slate-200 tabular-nums">
+                    {current.measuredFact}
+                  </p>
+                </div>
+
+                <div className="border-t border-slate-800/80 pt-4">
+                  <div className="text-xs font-medium text-slate-400">핵심 요약</div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+                    {current.keyTakeaway}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Tailored Inline SVG Infographic for Active Tab */}
+            <InsightInfographic id={current.id} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
