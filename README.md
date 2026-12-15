@@ -59,7 +59,12 @@ A4_1/
 │   └── confusion_matrix.png         # 테스트셋 혼동 행렬 시각화 이미지
 ├── docs/                            # 과제 원문 PDF, Q&A, 발표 자료, Git 워크플로 및 참고 문서
 │   └── repo_readme/                 # 아키텍처·프롬프트 로그·체크리스트·개발 타임라인 보조 문서
-└── web/                             # Vite + React + TypeScript 기반 웹 UI 프로토타입
+├── index.html                       # 웹 UI 루트 진입 HTML (/web/main.tsx 로드)
+├── package.json                     # 웹 UI 의존성 및 실행 스크립트 (npm run dev/build/lint)
+├── tsconfig.json                    # 웹 UI TypeScript 설정
+├── vite.config.ts                   # Vite + React + Tailwind v4 설정
+├── public/                          # 웹 UI 정적 에셋 (PDF 등)
+└── web/                             # Vite + React + TypeScript 웹 UI 소스 (components, data, utils)
 ```
 
 | 구분 | 주요 파일/디렉터리 | 역할 |
@@ -69,7 +74,7 @@ A4_1/
 | 보너스 모듈 | `src/bonus/` (`tf_variations.py`, `bm25.py`, `inverted_index.py`, `runner.py`) | TF 변형 3종, Okapi BM25, 역색인 가속 및 지연 시간 비교 |
 | 검증·품질 관리 | `tests/`, `scripts/`, `audit_data.py` | 회귀 테스트, 노트북 독립 실행 검증, 개인정보/공개 산출물 감사 |
 | 배포·문서·산출물 | `package_project.py`, `resources/`, `docs/`, `artifacts/` | 소스 ZIP 패키징, 불용어/출처 메타, Q&A/발표 문서, 실측 JSON/그래프 저장 |
-| 웹 프로토타입 | `web/` | 프론트엔드 UI 시연용 Vite + React + TypeScript 프로젝트 |
+| 웹 프로토타입 | `index.html`, `package.json`, `vite.config.ts`, `public/`, `web/` | 루트 진입점 기반 Vite + React + TypeScript 웹 UI (`npm install && npm run dev`) |
 
 ## 1. 구현 요약
 
