@@ -5,32 +5,37 @@ import { InsightInfographic } from './InsightInfographics';
 const ARCHITECTURE_STAGES = [
   {
     step: '01',
-    title: '데이터 정제 & 분할',
+    title: '데이터 정제 & 층화 분할',
     module: 'src/dataset.py',
-    detail: '3,894건 → 3,787건 · 층화 8:2 (3,029 / 758)',
+    summary: '4개 범주 원문에서 빈 본문을 걸러내고 8:2 층화 분할로 학습·평가 데이터 누수를 차단합니다.',
+    detail: '3,894건 → 3,787건 · Train 3,029 / Test 758',
   },
   {
     step: '02',
-    title: '토큰화 & 불용어',
+    title: '토큰화 & 불용어 제거',
     module: 'src/preprocess.py',
+    summary: '소문자화 후 2글자 이상 영문 토큰만 추출하고 고정 불용어 123개를 제외해 노이즈를 줄입니다.',
     detail: '(?u)\\b\\w\\w+\\b · a4-1-en-v1 (123개)',
   },
   {
     step: '03',
-    title: 'Smooth TF-IDF',
+    title: 'Smooth TF-IDF 벡터화',
     module: 'src/tfidf.py',
+    summary: 'Train 전용 어휘 사전과 Smooth IDF를 학습하고 행별 L2 정규화로 문서 길이 편향을 제거합니다.',
     detail: '어휘 33,297 · L2 정규화 · 오차 2.33e-15',
   },
   {
     step: '04',
-    title: '검색 & 분류',
+    title: '코사인 검색 & 문서 분류',
     module: 'search_engine · classifier',
-    detail: '내적 D @ q · Accuracy 92.48%',
+    summary: '단위 벡터 내적(D̂ @ q̂)으로 Top-K 유사 문서를 찾고 로지스틱 회귀로 4개 범주를 분류합니다.',
+    detail: '내적 D̂ @ q̂ · Test Accuracy 92.48%',
   },
   {
     step: '05',
-    title: '보너스 최적화',
+    title: '역색인 가속 & BM25 확장',
     module: 'src/bonus/',
+    summary: '포스팅 리스트 역색인으로 0 곱셈을 건너뛰어 속도를 높이고 TF 변형·BM25 포화 공식을 검증합니다.',
     detail: 'BM25 · 역색인 0.33ms (73.3× 단축)',
   },
 ];
@@ -70,9 +75,10 @@ export function InsightsSection() {
                   )}
                 </div>
                 <h3 className="mt-2 text-sm font-semibold text-slate-100">{stage.title}</h3>
-                <p className="mt-1 font-mono text-[11px] text-slate-400">{stage.module}</p>
+                <p className="mt-1 font-mono text-[11px] text-sky-300/80">{stage.module}</p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">{stage.summary}</p>
               </div>
-              <p className="mt-3 border-t border-slate-800/80 pt-2.5 text-xs text-slate-300 tabular-nums">
+              <p className="mt-3 border-t border-slate-800/80 pt-2.5 font-mono text-[11px] text-slate-300 tabular-nums">
                 {stage.detail}
               </p>
             </div>

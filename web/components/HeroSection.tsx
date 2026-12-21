@@ -77,7 +77,7 @@ export function HeroSection() {
                 href="#simulator"
                 className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 transition-colors"
               >
-                <span>5단계 시뮬레이터 체험</span>
+                <span>2-Phase 파이프라인 시뮬레이터 체험</span>
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </a>
 
@@ -118,8 +118,8 @@ export function HeroSection() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-100">L2 단위 벡터 코사인 공간</h2>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  문서를 선택해 각도(θ)와 내적 유사도 변화를 확인하세요.
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                  벡터 길이를 1로 정규화하면 내적(<code className="font-mono text-slate-300">d̂·q̂</code>)이 곧 두 벡터 사이 각도 <code className="font-mono text-slate-300">cos(θ)</code>가 됩니다. 아래 문서를 눌러 각도가 좁아질수록 유사도가 1에 가까워지는 변화를 확인하세요.
                 </p>
               </div>
               <div className="text-right font-mono tabular-nums">
