@@ -412,8 +412,13 @@ export function PipelineSimulator() {
                       ? 'Train 문서 영어 토큰화 및 불용어 필터링'
                       : 'Train 문서 한국어 토큰화 비교 (공백 분리 vs 형태소 어근 추출)'}
                   </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    {mode === 'en'
+                      ? '학습 문서를 소문자로 통일한 뒤 2글자 이상 영문·숫자 단어만 추출하고, 의미 변별력이 낮은 고정 불용어(123개)를 걸러내 어휘 사전(Vocabulary)을 구성합니다.'
+                      : '한국어는 조사·어미가 붙어 단순 공백 분리 시 같은 단어가 별도 어휘로 쪼개집니다. 공백 분리와 형태소 어근 추출의 어휘 크기 차이를 직접 비교합니다.'}
+                  </p>
                 </div>
-                <div className="font-mono text-xs text-slate-400 tabular-nums">
+                <div className="font-mono text-xs text-slate-400 tabular-nums shrink-0">
                   추출 어휘 |V| = <span className="font-semibold text-emerald-400">{sim.vocab.length}</span>개
                 </div>
               </div>
@@ -748,9 +753,11 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     Train 문서 기준 단어별 TF, DF, Smooth IDF 학습 표
                   </h4>
-                  <p className="mt-1 font-mono text-xs text-slate-400">
-                    idf(t) = ln((1 + N) / (1 + df(t))) + 1 &nbsp;·&nbsp; N = {activeDocs.length} (Query는
-                    IDF 학습에 포함되지 않음)
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    각 문서 내 출현 횟수(<strong className="font-medium text-slate-300">TF</strong>)와 등장 문서 수(<strong className="font-medium text-slate-300">DF</strong>)를 집계해, 여러 문서에 흔히 나오는 단어는 낮추고 소수 문서의 핵심어는 높이는 <strong className="font-medium text-emerald-300">Smooth IDF</strong>를 계산합니다.
+                    <span className="ml-1.5 font-mono text-[11px] text-slate-500">
+                      idf(t) = ln((1+{activeDocs.length})/(1+df)) + 1 · Query 미포함
+                    </span>
                   </p>
                 </div>
 
@@ -887,10 +894,11 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     문서별 Raw TF-IDF 행렬 (X[d, t] = tf × idf)
                   </h4>
-                  <p className="mt-1 font-mono text-xs text-slate-400 tabular-nums">
-                    Train DTM Shape: ({activeDocs.length}, {sim.vocab.length}) · 비영 원소{' '}
-                    {step3NonZeroTotal} / {activeDocs.length * sim.vocab.length}
-                    {step3ViewMode === 'cards' ? ' (미포함 단어는 0 생략)' : ''}
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    각 문서의 단어 빈도(TF)에 1-2단계에서 학습한 Smooth IDF를 곱해 문서별 중요도 벡터를 생성합니다. 문서에 없는 단어 칸은 모두 <code className="font-mono text-slate-300">0</code>으로 채워지는 희소 행렬입니다.
+                    <span className="ml-1.5 font-mono text-[11px] text-slate-500 tabular-nums">
+                      Shape ({activeDocs.length}, {sim.vocab.length}) · 비영 {step3NonZeroTotal}/{activeDocs.length * sim.vocab.length}
+                    </span>
                   </p>
                 </div>
 
@@ -1101,9 +1109,8 @@ export function PipelineSimulator() {
                 <h4 className="mt-1 text-base font-semibold text-slate-50">
                   문서별 L2 정규화 단위 벡터 구축 (||d̂||₂ = 1.0000)
                 </h4>
-                <p className="mt-1 font-mono text-xs text-slate-400">
-                  d̂_i = d_i / ||d_i||₂ &nbsp;·&nbsp; 검색 시 매번 재계산하지 않도록 정규화된 문서 행렬
-                  D̂를 인덱스에 저장
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  긴 문서가 단어 수가 많다는 이유만으로 높은 점수를 받지 않도록 각 문서 벡터를 자신의 크기(<code className="font-mono text-slate-300">||d||₂</code>)로 나눠 길이를 <code className="font-mono text-emerald-300">1.0</code>으로 맞춥니다. 이렇게 저장한 행렬 <code className="font-mono text-emerald-300">D̂</code>는 검색 시 매번 재계산하지 않고 내적에 바로 재사용합니다.
                 </p>
               </div>
 
@@ -1386,8 +1393,11 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     검색어 토큰화 및 Train 어휘 매칭 (In-Vocab vs OOV)
                   </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    사용자 질의도 1단계와 동일한 규칙으로 토큰화한 뒤, Train 어휘 사전에 존재하는 단어(In-Vocab)만 통과시키고 학습 시 본 적 없는 미등록 단어(OOV)는 제외합니다.
+                  </p>
                 </div>
-                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                <span className="font-mono text-xs text-slate-400 tabular-nums shrink-0">
                   유효 매칭 {queryActiveTerms.length}개 · OOV 제외 {sim.queryOovTokens.length}개
                 </span>
               </div>
@@ -1554,6 +1564,9 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     고정 IDF 적용 및 검색어 단위 벡터(q̂) 변환
                   </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    질의에서는 IDF를 새로 학습하지 않고 1단계에서 고정해 둔 Smooth IDF를 그대로 곱한 뒤, 벡터 크기(<code className="font-mono text-slate-300">||q||₂</code>)로 나누어 길이 1의 검색어 단위 벡터 <code className="font-mono text-sky-300">q̂</code>를 생성합니다.
+                  </p>
                 </div>
                 <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
                   {(() => {
@@ -1724,9 +1737,8 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     인덱스 행렬(D̂)과 검색어 벡터(q̂) 내적 = 최종 코사인 유사도 랭킹
                   </h4>
-                  <p className="mt-1 font-mono text-xs text-slate-400">
-                    cos(d, q) = d̂ · q̂ = Σ (d̂_t × q̂_t) &nbsp;·&nbsp; 내림차순 정렬 (동점 시 Doc ID
-                    오름차순)
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    문서와 검색어가 모두 길이 1인 단위 벡터이므로, 공통 등장 단어의 가중치 곱을 더한 내적(<code className="font-mono text-sky-300">d̂ · q̂</code>)이 곧 코사인 유사도(0~1)가 됩니다. 점수가 높은 순(동점 시 문서 ID 오름차순)으로 Top-K 문서를 추천합니다.
                   </p>
                 </div>
                 <div className="font-mono text-xs text-slate-400 tabular-nums">

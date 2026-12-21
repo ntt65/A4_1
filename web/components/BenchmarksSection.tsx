@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CLASS_METRICS,
   CONFUSION_MATRIX,
@@ -5,8 +7,54 @@ import {
   MISCLASSIFIED_CASES,
   TF_VARIANTS_DATA,
 } from '../data/projectData';
+import {
+  BENCHMARK_CODE_SPECS,
+  BENCHMARK_VARIABLE_INSPECTORS,
+  type BenchmarkCodeKey,
+} from '../utils/benchmarkLibraryCode';
+import { FormulaTooltip, MathFrac, MathParen } from './FormulaTooltip';
+import { StepCodeAccordion } from './StepCodeAccordion';
+import { TfCurveComparisonChart } from './TfCurveComparisonChart';
+
+interface BarTooltipState {
+  label: string;
+  formula: ReactNode;
+  steps: string;
+  result: string;
+  accent: 'sky' | 'emerald';
+  anchor: { top: number; bottom: number; left: number; width: number };
+}
+
+function getClassMatrixBreakdown(idx: number) {
+  const tp = CONFUSION_MATRIX[idx][idx];
+  const colVals = CONFUSION_MATRIX.map((row) => row[idx]);
+  const rowVals = CONFUSION_MATRIX[idx];
+  const predSum = colVals.reduce((a, b) => a + b, 0);
+  const actualSum = rowVals.reduce((a, b) => a + b, 0);
+  const fpDetails = CONFUSION_MATRIX.map((row, rIdx) =>
+    rIdx !== idx && row[idx] > 0 ? `${CLASS_METRICS[rIdx].shortName} ${row[idx]}건` : null
+  ).filter(Boolean);
+  const fnDetails = rowVals
+    .map((val, cIdx) =>
+      cIdx !== idx && val > 0 ? `${CLASS_METRICS[cIdx].shortName} ${val}건` : null
+    )
+    .filter(Boolean);
+
+  return { tp, colVals, rowVals, predSum, actualSum, fpDetails, fnDetails };
+}
 
 export function BenchmarksSection() {
+  const [barTooltip, setBarTooltip] = useState<BarTooltipState | null>(null);
+  const [openCodes, setOpenCodes] = useState<Record<BenchmarkCodeKey, boolean>>({
+    classifier: false,
+    misclassified: false,
+    inverted: false,
+    tf_bm25: false,
+  });
+
+  const toggleCode = (key: BenchmarkCodeKey) => {
+    setOpenCodes((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
   // Grouped bar chart Y-scale: 0.80 .. 1.00 mapped to y=178 .. y=28
   const yMin = 0.8;
   const yMax = 1.0;
@@ -41,23 +89,59 @@ export function BenchmarksSection() {
               <h3 className="text-base font-semibold text-slate-100">
                 4개 카테고리별 Precision · Recall · F1-Score 비교 차트
               </h3>
-              <p className="mt-1 text-xs text-slate-400">
-                Y축 0.80–1.00 확대 구간 · 점선은 전체 Macro-F1 평균(0.9253) 기준선
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                카테고리별 정밀도·재현율·조화평균 비교(Y축 0.80–1.00 확대, 점선은 전체 Macro-F1 평균 0.9253). 막대나 범례에 마우스를 올리면 혼동 행렬 기준 계산 과정을 확인할 수 있습니다.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-slate-300">
-              <span className="inline-flex items-center gap-1.5">
+              <FormulaTooltip
+                label="Precision (정밀도)"
+                formula={
+                  <span className="inline-flex items-center gap-1">
+                    <span>Precision =</span>
+                    <MathFrac num="TP" den="TP + FP" />
+                  </span>
+                }
+                steps="모델이 해당 카테고리로 예측한 것 중 실제로 정답인 비율 · 예(graphics): 179 / (179+4+5+1) = 179 / 189"
+                result="예시: 0.9471 (오예측이 적을수록 높음)"
+                accent="sky"
+                className="inline-flex items-center gap-1.5"
+              >
                 <span className="h-2.5 w-2.5 rounded-xs bg-sky-400" aria-hidden="true" />
                 <span>Precision</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
+              </FormulaTooltip>
+              <FormulaTooltip
+                label="Recall (재현율)"
+                formula={
+                  <span className="inline-flex items-center gap-1">
+                    <span>Recall =</span>
+                    <MathFrac num="TP" den="TP + FN" />
+                  </span>
+                }
+                steps="실제 해당 카테고리 문서 중 모델이 놓치지 않고 찾아낸 비율 · 예(graphics): 179 / (179+4+8+0) = 179 / 191"
+                result="예시: 0.9372 (놓친 문서가 적을수록 높음)"
+                accent="sky"
+                className="inline-flex items-center gap-1.5"
+              >
                 <span className="h-2.5 w-2.5 rounded-xs bg-indigo-400" aria-hidden="true" />
                 <span>Recall</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
+              </FormulaTooltip>
+              <FormulaTooltip
+                label="F1-Score (조화평균)"
+                formula={
+                  <span className="inline-flex items-center gap-1">
+                    <span>F1 = 2 ×</span>
+                    <MathFrac num="Precision × Recall" den="Precision + Recall" />
+                  </span>
+                }
+                steps="Precision과 Recall의 조화평균 · 두 지표가 한쪽으로 치우치지 않고 모두 높을 때 높은 점수"
+                result="예시(graphics): 0.9421 · Macro-F1: 0.9253"
+                accent="emerald"
+                className="inline-flex items-center gap-1.5"
+              >
                 <span className="h-2.5 w-2.5 rounded-xs bg-emerald-400" aria-hidden="true" />
                 <span>F1-Score</span>
-              </span>
+              </FormulaTooltip>
             </div>
           </div>
 
@@ -126,10 +210,65 @@ export function BenchmarksSection() {
                 const groupCenter = 152 + idx * 192;
                 const barW = 36;
                 const gap = 8;
+                const stats = getClassMatrixBreakdown(idx);
                 const bars = [
-                  { key: 'P', val: cls.precision, color: '#38BDF8', x: groupCenter - barW * 1.5 - gap },
-                  { key: 'R', val: cls.recall, color: '#818CF8', x: groupCenter - barW * 0.5 },
-                  { key: 'F1', val: cls.f1, color: '#34D399', x: groupCenter + barW * 0.5 + gap },
+                  {
+                    key: 'P' as const,
+                    val: cls.precision,
+                    color: '#38BDF8',
+                    x: groupCenter - barW * 1.5 - gap,
+                    tooltip: {
+                      label: `Precision (정밀도) · ${cls.name}`,
+                      formula: (
+                        <span className="inline-flex items-center gap-1">
+                          <span>Precision =</span>
+                          <MathFrac num={stats.tp} den={stats.predSum} />
+                        </span>
+                      ),
+                      steps: `예측 열 합계(${stats.colVals.join('+')}=${stats.predSum}건) 중 정답 ${stats.tp}건 · 오예측 FP: ${stats.fpDetails.join(', ') || '없음'}`,
+                      result: `= ${cls.precision.toFixed(4)}`,
+                      accent: 'sky' as const,
+                    },
+                  },
+                  {
+                    key: 'R' as const,
+                    val: cls.recall,
+                    color: '#818CF8',
+                    x: groupCenter - barW * 0.5,
+                    tooltip: {
+                      label: `Recall (재현율) · ${cls.name}`,
+                      formula: (
+                        <span className="inline-flex items-center gap-1">
+                          <span>Recall =</span>
+                          <MathFrac num={stats.tp} den={stats.actualSum} />
+                        </span>
+                      ),
+                      steps: `실제 행 합계(${stats.rowVals.join('+')}=${stats.actualSum}건) 중 찾은 정답 ${stats.tp}건 · 누락 FN: ${stats.fnDetails.join(', ') || '없음'}`,
+                      result: `= ${cls.recall.toFixed(4)}`,
+                      accent: 'sky' as const,
+                    },
+                  },
+                  {
+                    key: 'F1' as const,
+                    val: cls.f1,
+                    color: '#34D399',
+                    x: groupCenter + barW * 0.5 + gap,
+                    tooltip: {
+                      label: `F1-Score (조화평균) · ${cls.name}`,
+                      formula: (
+                        <span className="inline-flex items-center gap-1">
+                          <span>F1 = 2 ×</span>
+                          <MathFrac
+                            num={`${cls.precision.toFixed(4)} × ${cls.recall.toFixed(4)}`}
+                            den={`${cls.precision.toFixed(4)} + ${cls.recall.toFixed(4)}`}
+                          />
+                        </span>
+                      ),
+                      steps: 'Precision과 Recall의 조화평균 (둘 다 높을수록 고득점)',
+                      result: `= ${cls.f1.toFixed(4)}`,
+                      accent: 'emerald' as const,
+                    },
+                  },
                 ];
 
                 return (
@@ -138,7 +277,23 @@ export function BenchmarksSection() {
                       const topY = mapMetricY(b.val);
                       const height = Math.max(2, chartBottom - topY);
                       return (
-                        <g key={`${cls.name}-${b.key}`}>
+                        <g
+                          key={`${cls.name}-${b.key}`}
+                          className="cursor-help"
+                          onMouseEnter={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setBarTooltip({
+                              ...b.tooltip,
+                              anchor: {
+                                top: rect.top,
+                                bottom: rect.bottom,
+                                left: rect.left,
+                                width: rect.width,
+                              },
+                            });
+                          }}
+                          onMouseLeave={() => setBarTooltip(null)}
+                        >
                           <rect
                             x={b.x}
                             y={topY}
@@ -203,8 +358,8 @@ export function BenchmarksSection() {
                 정답 701 / 758 (92.4802%)
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              행(Row): 실제 클래스 · 열(Col): LogisticRegression 예측 클래스
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              행(Row)은 실제 정답, 열(Col)은 모델 예측입니다. 초록색 대각 칸(TP)이 정확히 맞힌 건수이며, 대각선 바깥의 붉은 칸은 서로 다른 범주로 오분류된 건수(총 57건)입니다.
             </p>
 
             <div className="mt-5 overflow-x-auto">
@@ -264,12 +419,24 @@ export function BenchmarksSection() {
               <h3 className="text-base font-semibold text-slate-100">
                 범주별 분류 성능 지표 (Classification Report)
               </h3>
-              <span className="font-mono text-xs text-sky-400 tabular-nums">
+              <FormulaTooltip
+                label="Macro Average F1-Score"
+                formula={
+                  <span className="inline-flex items-center gap-1">
+                    <span>Macro-F1 =</span>
+                    <MathFrac num="0.9421 + 0.9171 + 0.9013 + 0.9408" den="4" />
+                  </span>
+                }
+                steps="4개 카테고리의 F1-Score를 동일한 비중으로 단순 평균 낸 종합 지표"
+                result="= 0.9253 (정밀: 0.925329)"
+                accent="sky"
+                className="font-mono text-xs text-sky-400 tabular-nums"
+              >
                 Macro-F1: 0.925329
-              </span>
+              </FormulaTooltip>
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              LogisticRegression(max_iter=1000, random_state=42) · 27회 반복 수렴
+              LogisticRegression(max_iter=1000, random_state=42) · 지표명/수치에 커서를 올리면 혼동 행렬 계산식 표시
             </p>
 
             <div className="mt-5 overflow-x-auto">
@@ -277,29 +444,175 @@ export function BenchmarksSection() {
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400">
                     <th className="py-2 pr-3 text-left font-medium">카테고리</th>
-                    <th className="px-2.5 py-2 font-medium">Precision</th>
-                    <th className="px-2.5 py-2 font-medium">Recall</th>
-                    <th className="px-2.5 py-2 font-medium text-emerald-400">F1-Score</th>
-                    <th className="pl-2.5 py-2 font-medium">Support</th>
+                    <th className="px-2.5 py-2 font-medium">
+                      <FormulaTooltip
+                        label="Precision (정밀도)"
+                        formula={
+                          <span className="inline-flex items-center gap-1">
+                            <span>Precision =</span>
+                            <MathFrac num="TP" den="TP + FP" />
+                          </span>
+                        }
+                        steps="모델이 해당 카테고리로 예측한 것(열 합계) 중 실제로 정답인 비율 · 예(graphics): 179 / (179+4+5+1) = 179 / 189"
+                        result="예시(comp.graphics) ≈ 0.9471"
+                        accent="sky"
+                      >
+                        Precision
+                      </FormulaTooltip>
+                    </th>
+                    <th className="px-2.5 py-2 font-medium">
+                      <FormulaTooltip
+                        label="Recall (재현율)"
+                        formula={
+                          <span className="inline-flex items-center gap-1">
+                            <span>Recall =</span>
+                            <MathFrac num="TP" den="TP + FN" />
+                          </span>
+                        }
+                        steps="실제 해당 카테고리 문서(행 합계) 중 모델이 놓치지 않고 찾아낸 비율 · 예(graphics): 179 / (179+4+8+0) = 179 / 191"
+                        result="예시(comp.graphics) ≈ 0.9372"
+                        accent="sky"
+                      >
+                        Recall
+                      </FormulaTooltip>
+                    </th>
+                    <th className="px-2.5 py-2 font-medium text-emerald-400">
+                      <FormulaTooltip
+                        label="F1-Score (조화평균)"
+                        formula={
+                          <span className="inline-flex items-center gap-1">
+                            <span>F1 = 2 ×</span>
+                            <MathFrac num="Precision × Recall" den="Precision + Recall" />
+                          </span>
+                        }
+                        steps="Precision과 Recall의 조화평균 · 두 지표가 한쪽으로 치우치지 않고 모두 높을 때 높은 점수"
+                        result="예시(comp.graphics) ≈ 0.9421"
+                        accent="emerald"
+                      >
+                        F1-Score
+                      </FormulaTooltip>
+                    </th>
+                    <th className="pl-2.5 py-2 font-medium">
+                      <FormulaTooltip
+                        label="Support (실제 문서 수)"
+                        formula={<span>Support = TP + FN (혼동 행렬 행 합계)</span>}
+                        steps="Test 셋 758건 중 해당 카테고리에 실제로 속한 문서 개수"
+                        result="전체 합계: 191 + 192 + 191 + 184 = 758건"
+                        accent="sky"
+                      >
+                        Support
+                      </FormulaTooltip>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
-                  {CLASS_METRICS.map((cls) => (
-                    <tr key={cls.name}>
-                      <td className="py-3 pr-3 text-left text-slate-200">{cls.name}</td>
-                      <td className="px-2.5 py-3 text-slate-300">{cls.precision.toFixed(4)}</td>
-                      <td className="px-2.5 py-3 text-slate-300">{cls.recall.toFixed(4)}</td>
-                      <td className="px-2.5 py-3 font-semibold text-emerald-300">
-                        {cls.f1.toFixed(4)}
-                      </td>
-                      <td className="pl-2.5 py-3 text-slate-400">{cls.support}</td>
-                    </tr>
-                  ))}
+                  {CLASS_METRICS.map((cls, idx) => {
+                    const stats = getClassMatrixBreakdown(idx);
+                    return (
+                      <tr key={cls.name}>
+                        <td className="py-3 pr-3 text-left text-slate-200">{cls.name}</td>
+                        <td className="px-2.5 py-3 text-slate-300">
+                          <FormulaTooltip
+                            label={`Precision (정밀도) · ${cls.name}`}
+                            formula={
+                              <span className="inline-flex items-center gap-1">
+                                <span>Precision =</span>
+                                <MathFrac num={stats.tp} den={stats.predSum} />
+                              </span>
+                            }
+                            steps={`예측(${cls.shortName} 열): ${stats.colVals.join(' + ')} = ${stats.predSum}건 중 정답 ${stats.tp}건 · 오예측(FP): ${stats.fpDetails.join(', ') || '없음'}`}
+                            result={`= ${cls.precision.toFixed(4)}`}
+                            accent="sky"
+                          >
+                            {cls.precision.toFixed(4)}
+                          </FormulaTooltip>
+                        </td>
+                        <td className="px-2.5 py-3 text-slate-300">
+                          <FormulaTooltip
+                            label={`Recall (재현율) · ${cls.name}`}
+                            formula={
+                              <span className="inline-flex items-center gap-1">
+                                <span>Recall =</span>
+                                <MathFrac num={stats.tp} den={stats.actualSum} />
+                              </span>
+                            }
+                            steps={`실제(${cls.shortName} 행): ${stats.rowVals.join(' + ')} = ${stats.actualSum}건 중 정답 ${stats.tp}건 · 누락(FN): ${stats.fnDetails.join(', ') || '없음'}`}
+                            result={`= ${cls.recall.toFixed(4)}`}
+                            accent="sky"
+                          >
+                            {cls.recall.toFixed(4)}
+                          </FormulaTooltip>
+                        </td>
+                        <td className="px-2.5 py-3 font-semibold text-emerald-300">
+                          <FormulaTooltip
+                            label={`F1-Score (조화평균) · ${cls.name}`}
+                            formula={
+                              <span className="inline-flex items-center gap-1">
+                                <span>F1 = 2 ×</span>
+                                <MathFrac
+                                  num={`${cls.precision.toFixed(4)} × ${cls.recall.toFixed(4)}`}
+                                  den={`${cls.precision.toFixed(4)} + ${cls.recall.toFixed(4)}`}
+                                />
+                              </span>
+                            }
+                            steps={`Precision(${cls.precision.toFixed(4)})과 Recall(${cls.recall.toFixed(4)})의 조화평균`}
+                            result={`= ${cls.f1.toFixed(4)}`}
+                            accent="emerald"
+                          >
+                            {cls.f1.toFixed(4)}
+                          </FormulaTooltip>
+                        </td>
+                        <td className="pl-2.5 py-3 text-slate-400">{cls.support}</td>
+                      </tr>
+                    );
+                  })}
                   <tr className="border-t border-slate-700 bg-[#090E1A] font-semibold">
                     <td className="py-3 pr-3 pl-2 text-left text-sky-300">Macro Average</td>
-                    <td className="px-2.5 py-3 text-slate-200">0.9272</td>
-                    <td className="px-2.5 py-3 text-slate-200">0.9246</td>
-                    <td className="px-2.5 py-3 text-emerald-400">0.9253</td>
+                    <td className="px-2.5 py-3 text-slate-200">
+                      <FormulaTooltip
+                        label="Macro Average · Precision"
+                        formula={
+                          <span className="inline-flex items-center gap-1">
+                            <MathFrac num="0.9471 + 0.9124 + 0.8725 + 0.9766" den="4" />
+                          </span>
+                        }
+                        steps="4개 카테고리 Precision을 동일 비중으로 단순 평균"
+                        result="= 0.9272"
+                        accent="sky"
+                      >
+                        0.9272
+                      </FormulaTooltip>
+                    </td>
+                    <td className="px-2.5 py-3 text-slate-200">
+                      <FormulaTooltip
+                        label="Macro Average · Recall"
+                        formula={
+                          <span className="inline-flex items-center gap-1">
+                            <MathFrac num="0.9372 + 0.9219 + 0.9319 + 0.9076" den="4" />
+                          </span>
+                        }
+                        steps="4개 카테고리 Recall을 동일 비중으로 단순 평균"
+                        result="= 0.9246"
+                        accent="sky"
+                      >
+                        0.9246
+                      </FormulaTooltip>
+                    </td>
+                    <td className="px-2.5 py-3 text-emerald-400">
+                      <FormulaTooltip
+                        label="Macro Average · F1-Score"
+                        formula={
+                          <span className="inline-flex items-center gap-1">
+                            <MathFrac num="0.9421 + 0.9171 + 0.9013 + 0.9408" den="4" />
+                          </span>
+                        }
+                        steps="4개 카테고리 F1-Score를 동일 비중으로 단순 평균 낸 값"
+                        result="= 0.9253"
+                        accent="emerald"
+                      >
+                        0.9253
+                      </FormulaTooltip>
+                    </td>
                     <td className="pl-2.5 pr-2 py-3 text-slate-300">758</td>
                   </tr>
                 </tbody>
@@ -308,16 +621,37 @@ export function BenchmarksSection() {
           </div>
         </div>
 
+        {/* Classifier Implementation Code (Core Mission · scikit-learn) */}
+        <div className="mt-3">
+          <StepCodeAccordion
+            stepId="bench-classifier"
+            phase={2}
+            librariesSummary={BENCHMARK_CODE_SPECS.classifier.librariesSummary}
+            isOpen={openCodes.classifier}
+            onToggle={() => toggleCode('classifier')}
+            variants={BENCHMARK_CODE_SPECS.classifier.variants}
+            inspectors={BENCHMARK_VARIABLE_INSPECTORS}
+          />
+        </div>
+
         {/* Row 2: 5 Actual Misclassified Test Cases */}
         <div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-6">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-            <h3 className="text-base font-semibold text-slate-100">
-              실제 Test 오분류 5건 기여도 분석 (Test ID: 3, 5, 13, 19, 25)
-            </h3>
-            <span className="font-mono text-xs text-slate-400">
+            <div>
+              <div className="font-mono text-[11px] font-semibold text-sky-400">
+                필수 과제 · src/classifier.py (LogisticRegression 가중치 분해)
+              </div>
+              <h3 className="mt-0.5 text-base font-semibold text-slate-100">
+                실제 Test 오분류 5건 기여도 분석 (Test ID: 3, 5, 13, 19, 25)
+              </h3>
+            </div>
+            <span className="font-mono text-xs text-slate-400 shrink-0">
               Δ = (b_ŷ − b_y) + Σ x_t (w_ŷ,t − w_y,t)
             </span>
           </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+            Test 데이터에서 실제 레이블(<code className="font-mono text-emerald-300">y</code>)과 예측(<code className="font-mono text-rose-300">ŷ</code>)이 어긋난 57건 중 앞선 5건을 뽑아, 오판을 일으킨 로짓 점수 차이(<code className="font-mono text-slate-200">Δ &gt; 0</code>)를 클래스 기본 편향(절편 차이)과 단어별 가중치 기여 합으로 분해해 원인을 진단했습니다.
+          </p>
 
           {/* Diverging +/- Horizontal Bar SVG Chart */}
           <div className="mt-4 rounded-lg border border-slate-800 bg-[#090E1A] p-4">
@@ -523,22 +857,40 @@ export function BenchmarksSection() {
               </tbody>
             </table>
           </div>
+
+          <StepCodeAccordion
+            stepId="bench-misclassified"
+            phase={2}
+            librariesSummary={BENCHMARK_CODE_SPECS.misclassified.librariesSummary}
+            isOpen={openCodes.misclassified}
+            onToggle={() => toggleCode('misclassified')}
+            variants={BENCHMARK_CODE_SPECS.misclassified.variants}
+            inspectors={BENCHMARK_VARIABLE_INSPECTORS}
+          />
         </div>
 
-        {/* Row 3: Bonus Benchmarks (Inverted Index Speedup & TF Variants + BM25) */}
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Row 3: Bonus Benchmarks (Stacked Vertically for Full-Width Code Readability) */}
+        <div className="mt-6 space-y-6">
           {/* Inverted Index Speedup */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-6 lg:col-span-7">
+          <div className="rounded-xl border border-slate-800 bg-[#111827] p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-base font-semibold text-slate-100">
-                역색인(Inverted Index) 검색 지연 단축 실측
-              </h3>
+              <div>
+                <div className="font-mono text-[11px] font-semibold text-emerald-400">
+                  보너스 과제 · src/bonus/inverted_index.py (NumPy + dict 직접 구현)
+                </div>
+                <h3 className="mt-0.5 text-base font-semibold text-slate-100">
+                  역색인(Inverted Index) 검색 지연 단축 실측
+                </h3>
+              </div>
               <span className="font-mono text-xs text-emerald-400 tabular-nums">
                 최대 점수 오차 0.0 · Top-5 일치 100%
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              인덱스 구축 0.4633s · BLAS 2스레드 3회 실행 중앙값 (우주 쿼리 기준 24.0746ms → 0.3283ms)
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+              33,297차원 전체를 곱하는 Dense 행렬 스캔 대신, 질의에 등장한 단어의 포스팅 리스트(비영 문서 목록)만 순회해 0 곱셈을 완전히 건너뛰므로 수학적으로 동일한 점수(오차 0.0)를 수십 배 빠르게 계산합니다.
+              <span className="ml-1.5 font-mono text-[11px] text-slate-500">
+                인덱스 구축 0.4633s · BLAS 2스레드 3회 중앙값
+              </span>
             </p>
 
             <div className="mt-5 space-y-4">
@@ -570,64 +922,256 @@ export function BenchmarksSection() {
                 );
               })}
             </div>
+
+            <StepCodeAccordion
+              stepId="bench-inverted"
+              phase={1}
+              librariesSummary={BENCHMARK_CODE_SPECS.inverted.librariesSummary}
+              isOpen={openCodes.inverted}
+              onToggle={() => toggleCode('inverted')}
+              variants={BENCHMARK_CODE_SPECS.inverted.variants}
+              inspectors={BENCHMARK_VARIABLE_INSPECTORS}
+            />
           </div>
 
           {/* TF Variations & BM25 Summary */}
-          <div className="flex flex-col justify-between gap-6 rounded-xl border border-slate-800 bg-[#111827] p-6 lg:col-span-5">
-            <div>
-              <h3 className="text-base font-semibold text-slate-100">
-                TF 변형 (Raw · Log · Double) 비교
-              </h3>
-              <p className="mt-1 text-xs text-slate-400">
-                동일 분할(Train 3,029 / Test 758) 분류 성능 및 우주 쿼리 Top-5 겹침
-              </p>
+          <div className="rounded-xl border border-slate-800 bg-[#111827] p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <div className="font-mono text-[11px] font-semibold text-emerald-400">
+                  보너스 과제 · src/bonus/tf_variations.py · bm25.py (NumPy 직접 구현)
+                </div>
+                <h3 className="mt-0.5 text-base font-semibold text-slate-100">
+                  TF 변형 (Raw · Log · Double) 비교 &amp; BM25 Okapi 검증
+                </h3>
+              </div>
+              <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+                BM25 독립 수식 오차 2.2204e-16
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+              단어 반복 횟수를 그대로 쓰는 기본 Raw TF와 반복 증가 폭을 완만하게 꺾는 Log·Double TF, 그리고 분수식 포화·문서 길이 보정을 결합한 BM25 Okapi의 동작 차이를 수식·곡선·분류 실측으로 함께 비교합니다.
+            </p>
 
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full border-collapse text-right font-mono text-xs tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-800 text-slate-400">
-                      <th className="py-2 pr-2 text-left font-medium">방식</th>
-                      <th className="px-2 py-2 font-medium">Accuracy</th>
-                      <th className="px-2 py-2 font-medium">Macro-F1</th>
-                      <th className="pl-2 py-2 font-medium">Top-5 겹침</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {TF_VARIANTS_DATA.map((v) => (
-                      <tr key={v.name}>
-                        <td className="py-2.5 pr-2 text-left font-sans text-slate-200">
-                          <div className="font-medium">{v.name}</div>
-                          <div className="font-mono text-[10px] text-slate-500">{v.formula}</div>
-                        </td>
-                        <td className="px-2 py-2.5 text-slate-200">{v.accuracy.toFixed(2)}%</td>
-                        <td className="px-2 py-2.5 text-emerald-300">{v.macroF1.toFixed(4)}</td>
-                        <td className="pl-2 py-2.5 text-sky-300">{v.spaceOverlap.toFixed(1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+              {/* Left: 3-Way Comparison Explanation + BM25 Okapi Verification */}
+              <div className="space-y-4 lg:col-span-7">
+                <div className="rounded-lg border border-slate-800 bg-[#090E1A] p-4">
+                  <p className="text-xs leading-relaxed text-slate-200">
+                    <strong className="font-semibold text-emerald-300">BM25</strong>는 Smooth TF-IDF나
+                    로그(<code className="font-mono text-sky-300">ln</code>)로 꺾는 방식(Log TF)과 달리,{' '}
+                    <strong className="font-semibold text-slate-100">
+                      분수 형태의 포화(Saturation) 곡선과 문서 길이 보정이 결합된 별도의 랭킹 공식
+                    </strong>
+                    입니다.
+                  </p>
+
+                  <div className="mt-3.5 space-y-3 text-xs">
+                    {/* 1. Smooth TF-IDF */}
+                    <div className="rounded-md border border-slate-800/90 bg-[#0D1424] px-3.5 py-2.5">
+                      <div className="font-semibold text-sky-300">
+                        1. Smooth TF-IDF <span className="font-mono text-[11px] font-normal text-slate-400">(필수 과제)</span>
+                      </div>
+                      <ul className="mt-1.5 space-y-1 text-slate-300 leading-relaxed">
+                        <li>
+                          <span className="font-medium text-slate-200">TF:</span> 단어 출현 횟수 그대로 사용{' '}
+                          <code className="font-mono text-[11px] text-slate-300">(Raw Count: tf(d, t))</code>
+                        </li>
+                        <li className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-slate-200">IDF:</span>
+                          <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-sky-200">
+                            <span>ln</span>
+                            <MathParen>
+                              <MathFrac num="1 + N" den="1 + df(t)" />
+                            </MathParen>
+                            <span>+ 1</span>
+                          </span>
+                        </li>
+                        <li>
+                          <span className="font-medium text-slate-200">길이 보정:</span> 벡터 전체 크기를 1로 맞추는 L2 정규화
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* 2. Log Normalization */}
+                    <div className="rounded-md border border-slate-800/90 bg-[#0D1424] px-3.5 py-2.5">
+                      <div className="font-semibold text-sky-300">
+                        2. Log Normalization{' '}
+                        <code className="font-mono text-[11px] font-normal text-slate-300">(1 + ln(tf))</code>{' '}
+                        <span className="font-mono text-[11px] font-normal text-slate-400">(보너스 TF 변형)</span>
+                      </div>
+                      <p className="mt-1 text-slate-300 leading-relaxed">
+                        자연로그(<code className="font-mono text-[11px] text-sky-300">ln</code>)로 TF 증가 폭을 완만하게 꺾어 반복 단어 쏠림을 완화하는 방식입니다.
+                      </p>
+                    </div>
+
+                    {/* 3. BM25 Okapi */}
+                    <div className="rounded-md border border-emerald-500/25 bg-[#0D1424] px-3.5 py-2.5">
+                      <div className="font-semibold text-emerald-300">
+                        3. BM25 Okapi <span className="font-mono text-[11px] font-normal text-slate-400">(보너스 과제)</span>
+                      </div>
+                      <p className="mt-1 text-slate-300">로그가 아니라 <strong className="text-slate-100">분수식 포화</strong>를 사용합니다:</p>
+                      <div className="mt-2 overflow-x-auto rounded border border-slate-800 bg-[#070B14] px-3 py-2 font-mono text-[11px] text-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <span>S(d, q) = Σ</span>
+                          <MathFrac
+                            num="idf(t) · tf · (k₁ + 1)"
+                            den={
+                              <span className="inline-flex items-center gap-1">
+                                <span>tf + k₁</span>
+                                <MathParen>
+                                  <span className="inline-flex items-center gap-1">
+                                    <span>1 − b + b ·</span>
+                                    <MathFrac num="|d|" den="avgdl" />
+                                  </span>
+                                </MathParen>
+                              </span>
+                            }
+                          />
+                        </span>
+                      </div>
+                      <ul className="mt-2 space-y-1 text-slate-300 leading-relaxed">
+                        <li>
+                          <code className="font-mono text-[11px] font-semibold text-amber-300">k₁ = 1.5</code>{' '}
+                          <span className="font-medium text-slate-200">(TF 포화):</span> 단어가 10번, 100번 반복되어도 로그처럼 계속 커지지 않고{' '}
+                          <strong className="text-slate-100">일정 상한선(k₁ + 1 = 2.5)에 수렴</strong>
+                        </li>
+                        <li>
+                          <code className="font-mono text-[11px] font-semibold text-amber-300">b = 0.75</code>{' '}
+                          <span className="font-medium text-slate-200">(문서 길이 보정):</span> 문서 길이(
+                          <code className="font-mono text-[11px]">|d|</code>)가 평균 길이(
+                          <code className="font-mono text-[11px]">avgdl</code>)보다 길면 분모를 키워 점수를 깎음
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-800 bg-[#090E1A] p-3.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-1.5">
+                    <h4 className="text-xs font-semibold text-slate-100">BM25 Okapi 수식 검증</h4>
+                    <span className="font-mono text-[11px] font-semibold text-emerald-400 tabular-nums">
+                      오차 2.2204e-16
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+                    <code className="font-mono text-slate-200">k1=1.5, b=0.75</code>로 Toy 코퍼스 3건(
+                    <code className="font-mono">["cat","sat","sat"]</code>,{' '}
+                    <code className="font-mono">["cat","dog"]</code>,{' '}
+                    <code className="font-mono">["dog"]</code>)을 독립 수식과 대조해 기대 점수{' '}
+                    <code className="font-mono text-sky-300">[1.5909, 0.4700, 0.0000]</code>과 정밀
+                    일치(기준 <code className="font-mono">1e-6</code> 통과)를 확인했습니다.
+                  </p>
+                </div>
+              </div>
+
+              {/* Right: Curve Comparison Chart + Minimal TF Table */}
+              <div className="space-y-4 lg:col-span-5">
+                <TfCurveComparisonChart />
+
+                <div className="rounded-lg border border-slate-800 bg-[#090E1A] p-3.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-slate-100">TF 변형 실측 비교</h4>
+                    <span className="font-mono text-[10px] text-slate-400">Train 3,029 / Test 758</span>
+                  </div>
+                  <div className="mt-2.5 overflow-x-auto">
+                    <table className="w-full border-collapse text-right font-mono text-[11px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-400">
+                          <th className="py-1.5 pr-2 text-left font-medium">방식</th>
+                          <th className="px-1.5 py-1.5 font-medium">Acc</th>
+                          <th className="px-1.5 py-1.5 font-medium">F1</th>
+                          <th className="pl-1.5 py-1.5 font-medium">Top-5</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {TF_VARIANTS_DATA.map((v) => (
+                          <tr key={v.name}>
+                            <td className="py-2 pr-2 text-left font-sans text-slate-200">
+                              <div className="font-medium leading-tight">{v.name}</div>
+                              <div className="font-mono text-[10px] text-slate-500">{v.formula}</div>
+                            </td>
+                            <td className="px-1.5 py-2 text-slate-200">{v.accuracy.toFixed(2)}%</td>
+                            <td className="px-1.5 py-2 text-emerald-300">{v.macroF1.toFixed(4)}</td>
+                            <td className="pl-1.5 py-2 text-sky-300">{v.spaceOverlap.toFixed(1)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="border-t border-slate-800 pt-5">
-              <div className="flex items-baseline justify-between">
-                <h4 className="text-sm font-semibold text-slate-100">BM25 Okapi 수식 검증</h4>
-                <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
-                  오차 2.2204e-16
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                파라미터 <code className="font-mono text-slate-200">k1=1.5, b=0.75</code>로 Toy
-                코퍼스 3건(<code className="font-mono">["cat","sat","sat"]</code>,{' '}
-                <code className="font-mono">["cat","dog"]</code>,{' '}
-                <code className="font-mono">["dog"]</code>)을 독립 수식과 대조해 기대 점수{' '}
-                <code className="font-mono text-sky-300">[1.5909, 0.4700, 0.0000]</code>과 정밀
-                일치(기준 <code className="font-mono">1e-6</code> 통과)를 확인했습니다.
-              </p>
-            </div>
+            <StepCodeAccordion
+              stepId="bench-tf-bm25"
+              phase={1}
+              librariesSummary={BENCHMARK_CODE_SPECS.tf_bm25.librariesSummary}
+              isOpen={openCodes.tf_bm25}
+              onToggle={() => toggleCode('tf_bm25')}
+              variants={BENCHMARK_CODE_SPECS.tf_bm25.variants}
+              inspectors={BENCHMARK_VARIABLE_INSPECTORS}
+            />
           </div>
         </div>
       </div>
+
+      {/* Portal Tooltip for SVG Grouped Bar Chart */}
+      {barTooltip && typeof document !== 'undefined' && typeof window !== 'undefined'
+        ? (() => {
+            const vw = window.innerWidth;
+            const maxWidth = Math.min(380, vw - 24);
+            const centerX = barTooltip.anchor.left + barTooltip.anchor.width / 2;
+            const left = Math.max(12, Math.min(centerX - maxWidth / 2, vw - maxWidth - 12));
+            const placeAbove = barTooltip.anchor.top > 150;
+            const top = placeAbove ? barTooltip.anchor.top - 9 : barTooltip.anchor.bottom + 9;
+            const arrowLeft = Math.max(16, Math.min(centerX - left, maxWidth - 16));
+            const borderCls =
+              barTooltip.accent === 'emerald' ? 'border-emerald-400/45' : 'border-sky-400/45';
+            const labelCls =
+              barTooltip.accent === 'emerald' ? 'text-emerald-400' : 'text-sky-400';
+            const resultCls =
+              barTooltip.accent === 'emerald' ? 'text-emerald-300' : 'text-sky-300';
+
+            return createPortal(
+              <div
+                role="tooltip"
+                style={{
+                  position: 'fixed',
+                  left: `${left}px`,
+                  top: `${top}px`,
+                  width: `${maxWidth}px`,
+                  transform: placeAbove ? 'translateY(-100%)' : 'none',
+                  zIndex: 70,
+                }}
+                className={`pointer-events-none rounded-lg border ${borderCls} bg-[#0A1120]/98 px-3 py-2.5 text-left shadow-2xl shadow-black/80 backdrop-blur-md`}
+              >
+                <div
+                  aria-hidden="true"
+                  style={{ left: `${arrowLeft}px` }}
+                  className={`absolute h-2 w-2 -translate-x-1/2 rotate-45 ${borderCls} bg-[#0A1120] ${
+                    placeAbove
+                      ? '-bottom-[4.5px] border-r border-b'
+                      : '-top-[4.5px] border-l border-t'
+                  }`}
+                />
+                <div className={`font-mono text-[10px] font-semibold ${labelCls}`}>
+                  {barTooltip.label}
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1 font-mono text-xs text-slate-100 tabular-nums">
+                  {barTooltip.formula}
+                </div>
+                <div className="mt-1 font-mono text-[11px] leading-relaxed text-slate-400 tabular-nums break-words">
+                  {barTooltip.steps}
+                </div>
+                <div className={`mt-1 font-mono text-xs font-bold tabular-nums ${resultCls}`}>
+                  {barTooltip.result}
+                </div>
+              </div>,
+              document.body
+            );
+          })()
+        : null}
     </section>
   );
 }
