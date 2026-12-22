@@ -60,3 +60,32 @@
 ## 전달 결과
 
 구현과 검증 산출물을 fd6f817로 커밋·푸시하고 PR #14를 생성했습니다. 선행 PR #12가 아직 미병합이므로 기준 브랜치는 `chore/a4-1-git-workflow`입니다. 노트북 변경은 후속 PR에서 검토하고 선행 PR 반영 후 `main` 반영을 이어갑니다. [PR #14](https://github.com/ntt65/A4_1/pull/14), [구현 커밋](https://github.com/ntt65/A4_1/commit/fd6f817c4950643b5bc874834444985abba068c1)
+
+## 후속 작업 · NumPy 코드 주석과 설명 보강 (2026-12-22)
+
+`main`에서 `docs/notebook-numpy-comments` 브랜치를 생성해 진행했습니다. [작업 이슈 #13](https://github.com/ntt65/A4_1/issues/13)
+
+**개요**: 코드 리뷰 관점에서 NumPy 연산을 따라가기 쉽도록 클래스·함수 독스트링을 보강하고, 코드 오른쪽에 한 칸 띄운 한 줄 주석을 추가합니다. 계산 로직은 변경하지 않습니다.
+
+**완료 기준**: 소스 변경은 주석·독스트링·마크다운에 한정하고, 새 커널 독립 실행(`scripts/verify_notebook.py --execute`)이 PASS여야 합니다. 마크다운의 shape·어휘 수는 노트북 실제 출력과 일치해야 합니다.
+
+| 셀 | 대상 | 보강 내용 |
+| --- | --- | --- |
+| M1 | `TextPreprocessor`, `clean_text` | 토큰화 예시 표, 줄 단위 주석 |
+| M2 | `CustomTfidfVectorizer` | 메서드별 역할·shape 표, 브로드캐스팅·`keepdims`·Zero-safe 나눗셈, 2×2 손계산 예제 |
+| M3 | `rank_scores`, `SearchEngine` | 검색 4단계 shape 표, `flatnonzero`·`partition`·`lexsort` 설명 |
+| 보너스 | `BonusRank`, `BonusTf`, `BonusVariantBlock`, `BonusSparseVariant` | 독스트링 수식, 줄 단위 주석 |
+| 보너스 | `BonusBM25` | TF-IDF 대비 표, 메서드별 역할 표, Toy 길이 보정 계산 예 |
+| 보너스 | `BonusTfidfInverted`, `BonusQueryMs` | 역색인 점수 동치식, 메서드별 역할 표 |
+
+### 후속 작업 실행 체크표
+
+- [x] 현재 브랜치·변경 파일 확인 후 작업 브랜치 생성
+- [x] 필수 구현 셀(M1~M3) 독스트링·주석·마크다운 보강
+- [x] 보너스 셀(TF 변형·BM25·역색인) 독스트링·주석·마크다운 보강
+- [x] 2×2 손계산 예제 값 실행 대조(`idf=[1.40546511, 1.0]`, 정규화 행 `[0.8148, 0.5797]`)
+- [x] 새 커널 독립 실행 30개 셀 PASS, 공개 출력 검사 PASS, [노트북 검증 기록](../artifacts/notebook_verification.json) 갱신
+- [x] 커밋·원격 푸시
+- [ ] PR 생성: 이 환경에 GitHub CLI·토큰이 없어 미생성, 푸시된 브랜치에서 생성 필요
+
+재실행으로 셀 출력 중 실행 환경 정보, 부동소수점 끝자리, 시간 측정값이 갱신되었습니다. 검증 기록의 커널 Python은 3.14.7로 기록되었으며 정확도·오차·Top-5 결과는 기존과 같습니다.
