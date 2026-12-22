@@ -4,8 +4,8 @@
   "embedded_png_outputs": 1,
   "public_output_check": "PASS",
   "status": "PASS",
-  "executed_at": "2026-12-08T21:37:22.109938+00:00",
-  "elapsed_seconds": 24.655,
+  "executed_at": "2026-12-22T01:27:55.007549+00:00",
+  "elapsed_seconds": 31.051,
   "fresh_kernel": true,
   "isolated_directory": true,
   "initial_directory_files": [
@@ -14,12 +14,12 @@
   "data_cache": "existing sklearn cache supplied via A4_1_DATA_HOME",
   "external_repository_code": false,
   "serialization_line_endings": "LF",
-  "notebook_sha256": "2f906f0ca1ebaa0b64db002f467496ad38b0be13e728d4ced1f3ff47fef375e6",
+  "notebook_sha256": "742872f29fb9d3984ef6256dce27a88f2b28bd18863ee58f8f8f6792f2b97db9",
   "results": {
     "schema_version": 1,
-    "executed_at": "2026-12-08T21:37:21.806765+00:00",
+    "executed_at": "2026-12-22T01:27:54.766900+00:00",
     "environment": {
-      "python": "3.12.13",
+      "python": "3.14.7",
       "numpy": "2.5.4",
       "scikit-learn": "1.9.1",
       "scipy": "1.18.1",
@@ -179,34 +179,34 @@
           "test_doc_id": 3,
           "actual": "talk.politics.mideast",
           "predicted": "sci.space",
-          "decision_margin": 0.012344362070377146,
-          "intercept_difference": 0.2460820024372678,
+          "decision_margin": 0.012344362070372927,
+          "intercept_difference": 0.24608200243726525,
           "top_predicted_features": [
             {
               "feature_id": 15423,
-              "contribution": 0.24093050765131613
+              "contribution": 0.2409305076513161
             },
             {
               "feature_id": 28266,
-              "contribution": 0.09139081884201034
+              "contribution": 0.09139081884201032
             },
             {
               "feature_id": 12488,
-              "contribution": 0.0788402370386358
+              "contribution": 0.07884023703863567
             }
           ],
           "top_actual_features": [
             {
               "feature_id": 22063,
-              "contribution": -0.3579732149177812
+              "contribution": -0.3579732149177813
             },
             {
               "feature_id": 23118,
-              "contribution": -0.14448868179193253
+              "contribution": -0.14448868179193305
             },
             {
               "feature_id": 17447,
-              "contribution": -0.14135362946396612
+              "contribution": -0.14135362946396582
             }
           ]
         },
@@ -214,30 +214,30 @@
           "test_doc_id": 5,
           "actual": "comp.graphics",
           "predicted": "sci.space",
-          "decision_margin": 0.42775608408314025,
-          "intercept_difference": 0.13028533083220992,
+          "decision_margin": 0.4277560840831387,
+          "intercept_difference": 0.13028533083220814,
           "top_predicted_features": [
             {
               "feature_id": 29280,
-              "contribution": 0.18150398846918817
+              "contribution": 0.1815039884691878
             },
             {
               "feature_id": 4745,
-              "contribution": 0.09349690105074104
+              "contribution": 0.09349690105074149
             },
             {
               "feature_id": 8328,
-              "contribution": 0.07227118814328713
+              "contribution": 0.07227118814328692
             }
           ],
           "top_actual_features": [
             {
               "feature_id": 24200,
-              "contribution": -0.11625146529323316
+              "contribution": -0.11625146529323303
             },
             {
               "feature_id": 296,
-              "contribution": -0.005013635509373791
+              "contribution": -0.005013635509373693
             }
           ]
         },
@@ -245,34 +245,34 @@
           "test_doc_id": 13,
           "actual": "comp.graphics",
           "predicted": "rec.sport.baseball",
-          "decision_margin": 0.21986892001598368,
-          "intercept_difference": 0.053201129312647005,
+          "decision_margin": 0.2198689200159842,
+          "intercept_difference": 0.053201129312646984,
           "top_predicted_features": [
             {
               "feature_id": 28484,
-              "contribution": 0.2121743606073435
+              "contribution": 0.21217436060734357
             },
             {
               "feature_id": 29851,
-              "contribution": 0.17407904560857554
+              "contribution": 0.17407904560857596
             },
             {
               "feature_id": 28504,
-              "contribution": 0.11376962966914356
+              "contribution": 0.11376962966914367
             }
           ],
           "top_actual_features": [
             {
               "feature_id": 22220,
-              "contribution": -0.09312667516188175
+              "contribution": -0.0931266751618817
             },
             {
               "feature_id": 7592,
-              "contribution": -0.0894738358624073
+              "contribution": -0.08947383586240727
             },
             {
               "feature_id": 25913,
-              "contribution": -0.08373941132374628
+              "contribution": -0.08373941132374668
             }
           ]
         },
@@ -280,34 +280,34 @@
           "test_doc_id": 19,
           "actual": "rec.sport.baseball",
           "predicted": "sci.space",
-          "decision_margin": 0.023301171708318455,
-          "intercept_difference": 0.07708420151956291,
+          "decision_margin": 0.023301171708317345,
+          "intercept_difference": 0.07708420151956116,
           "top_predicted_features": [
             {
               "feature_id": 27226,
-              "contribution": 0.12207216014942245
+              "contribution": 0.12207216014942264
             },
             {
               "feature_id": 8908,
-              "contribution": 0.06995332202535973
+              "contribution": 0.0699533220253596
             },
             {
               "feature_id": 2898,
-              "contribution": 0.06289004639692816
+              "contribution": 0.06289004639692809
             }
           ],
           "top_actual_features": [
             {
               "feature_id": 19898,
-              "contribution": -0.11871708797372212
+              "contribution": -0.11871708797372194
             },
             {
               "feature_id": 4990,
-              "contribution": -0.06540687986825135
+              "contribution": -0.06540687986825115
             },
             {
               "feature_id": 26619,
-              "contribution": -0.06377863073738664
+              "contribution": -0.06377863073738686
             }
           ]
         },
@@ -315,13 +315,13 @@
           "test_doc_id": 25,
           "actual": "talk.politics.mideast",
           "predicted": "sci.space",
-          "decision_margin": 0.11359724188916948,
-          "intercept_difference": 0.2460820024372678,
+          "decision_margin": 0.11359724188916664,
+          "intercept_difference": 0.24608200243726525,
           "top_predicted_features": [],
           "top_actual_features": [
             {
               "feature_id": 28737,
-              "contribution": -0.13248476054809832
+              "contribution": -0.1324847605480986
             }
           ]
         }
@@ -637,11 +637,11 @@
           0.0
         ],
         "actual_scores": [
-          1.5908508972825368,
-          0.4700036292457355,
+          1.5908508972825366,
+          0.4700036292457356,
           0.0
         ],
-        "max_absolute_error": 1.1102230246251565e-16,
+        "max_absolute_error": 2.220446049250313e-16,
         "tolerance": 1e-12,
         "passed": true
       },
@@ -836,7 +836,7 @@
         }
       ],
       "inverted_index": {
-        "build_seconds": 0.6016909930622205,
+        "build_seconds": 0.6868745000001582,
         "query_count": 7,
         "max_absolute_error": 0.0,
         "top5_rank_match_fraction": 1.0,
@@ -855,8 +855,8 @@
               2145,
               1725
             ],
-            "full_query_ms": 24.843260063789785,
-            "inverted_query_ms": 0.1346709905192256
+            "full_query_ms": 24.90629999920202,
+            "inverted_query_ms": 0.1289000001634122
           },
           {
             "query": "computer graphics rendering image",
@@ -869,8 +869,8 @@
               2515,
               884
             ],
-            "full_query_ms": 24.99427308794111,
-            "inverted_query_ms": 0.13338099233806133
+            "full_query_ms": 24.011200000131794,
+            "inverted_query_ms": 0.12340000012045493
           },
           {
             "query": "baseball pitcher season game",
@@ -883,8 +883,8 @@
               2398,
               621
             ],
-            "full_query_ms": 24.899828946217895,
-            "inverted_query_ms": 0.13377703726291656
+            "full_query_ms": 25.611899999603338,
+            "inverted_query_ms": 0.12449999940145062
           },
           {
             "query": "middle east peace politics",
@@ -897,24 +897,24 @@
               2698,
               171
             ],
-            "full_query_ms": 24.882190045900643,
-            "inverted_query_ms": 0.13468705583363771
+            "full_query_ms": 26.069200000165438,
+            "inverted_query_ms": 0.13209999997343402
           },
           {
             "query": "",
             "max_absolute_error": 0.0,
             "top5_rank_equal": true,
             "top5": [],
-            "full_query_ms": 24.882968049496412,
-            "inverted_query_ms": 0.031510950066149235
+            "full_query_ms": 25.44919999945705,
+            "inverted_query_ms": 0.035799999750452116
           },
           {
             "query": "zzzzunseenquerytoken",
             "max_absolute_error": 0.0,
             "top5_rank_equal": true,
             "top5": [],
-            "full_query_ms": 24.8757730005309,
-            "inverted_query_ms": 0.03146904055029154
+            "full_query_ms": 26.14770000036515,
+            "inverted_query_ms": 0.034499999856052455
           },
           {
             "query": "space space satellite",
@@ -927,13 +927,13 @@
               1934,
               123
             ],
-            "full_query_ms": 25.10662004351616,
-            "inverted_query_ms": 0.1531640300527215
+            "full_query_ms": 26.429900000039197,
+            "inverted_query_ms": 0.18620000082592014
           }
         ]
       },
       "bm25_inverted_index": {
-        "build_seconds_including_corpus_tokenization": 0.5441850950010121,
+        "build_seconds_including_corpus_tokenization": 0.4639171000007991,
         "query_count": 7,
         "max_absolute_error": 0.0,
         "top5_rank_match_fraction": 1.0,
@@ -949,8 +949,8 @@
               186,
               3027
             ],
-            "full_query_ms": 1.3207739684730768,
-            "inverted_query_ms": 0.060850055888295174
+            "full_query_ms": 2.0387000004120637,
+            "inverted_query_ms": 0.05220000002736924
           },
           {
             "query": "computer graphics rendering image",
@@ -963,8 +963,8 @@
               2065,
               1107
             ],
-            "full_query_ms": 1.363725052215159,
-            "inverted_query_ms": 0.06497406866401434
+            "full_query_ms": 1.5660999997635372,
+            "inverted_query_ms": 0.06930000017746352
           },
           {
             "query": "baseball pitcher season game",
@@ -977,8 +977,8 @@
               852,
               701
             ],
-            "full_query_ms": 1.3024440268054605,
-            "inverted_query_ms": 0.062301987782120705
+            "full_query_ms": 1.3742000001002452,
+            "inverted_query_ms": 0.05400000009103678
           },
           {
             "query": "middle east peace politics",
@@ -991,24 +991,24 @@
               2327,
               482
             ],
-            "full_query_ms": 1.2770199682563543,
-            "inverted_query_ms": 0.05723803769797087
+            "full_query_ms": 1.7332000006717863,
+            "inverted_query_ms": 0.0839000003907131
           },
           {
             "query": "",
             "max_absolute_error": 0.0,
             "top5_rank_equal": true,
             "top5": [],
-            "full_query_ms": 0.008563976734876633,
-            "inverted_query_ms": 0.008334056474268436
+            "full_query_ms": 0.007300000106624793,
+            "inverted_query_ms": 0.0070000005507608876
           },
           {
             "query": "zzzzunseenquerytoken",
             "max_absolute_error": 0.0,
             "top5_rank_equal": true,
             "top5": [],
-            "full_query_ms": 0.008766073733568192,
-            "inverted_query_ms": 0.008450937457382679
+            "full_query_ms": 0.007100000402715523,
+            "inverted_query_ms": 0.0068999997893115506
           },
           {
             "query": "space space satellite",
@@ -1021,8 +1021,8 @@
               1800,
               1700
             ],
-            "full_query_ms": 0.6743900012224913,
-            "inverted_query_ms": 0.04492304287850857
+            "full_query_ms": 1.267599999664526,
+            "inverted_query_ms": 0.037799999518028926
           }
         ]
       }
