@@ -78,6 +78,15 @@ A4_1/
 
 ## 1. 구현 요약
 
+### 가상환경(`.venv`) 설치 (iMac / macOS)
+
+프로젝트 루트에 `.venv`가 없으면 Homebrew Python 3.12로 가상환경을 생성한 뒤 의존성을 설치합니다. macOS 기본 `/usr/bin/python3`(3.9.6)는 `requirements.txt`의 패키지 버전과 호환되지 않습니다.
+
+```bash
+/usr/local/opt/python@3.12/bin/python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
 ### Windows PowerShell 빠른 실행
 
 프로젝트 루트에서 실행합니다. 기존 `.venv`가 있으면 그대로 사용하며, 아래처럼 가상환경의 Python 경로를 직접 지정하면 활성화 명령 없이 실행할 수 있습니다. 
