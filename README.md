@@ -76,6 +76,25 @@ A4_1/
 | 배포·문서·산출물 | `package_project.py`, `resources/`, `docs/`, `artifacts/` | 소스 ZIP 패키징, 불용어/출처 메타, Q&A/발표 문서, 실측 JSON/그래프 저장 |
 | 웹 프로토타입 | `index.html`, `package.json`, `vite.config.ts`, `public/`, `web/` | 루트 진입점 기반 Vite + React + TypeScript 웹 UI (`npm install && npm run dev`) |
 
+### `src/` 코드 읽기 순서 (데이터 흐름 기준)
+
+데이터가 실제로 흘러가는 순서대로 읽으면 파이프라인 전체가 자연스럽게 이어집니다.
+
+#### 1단계: 핵심 파이프라인 (필수 흐름)
+1. **[src/dataset.py](src/dataset.py)** — 20 Newsgroups 4개 카테고리 로드, 이메일·전화번호 마스킹, 빈 문서 제거, 8:2 층화 분할
+2. **[src/preprocess.py](src/preprocess.py)** — 소문자화, 2글자 이상 정규식 토큰화, 불용어 123개 제거 *(문장 → 단어 리스트)*
+3. **[src/tfidf.py](src/tfidf.py)** — `fit()`(어휘·DF·smooth IDF 학습) → `count_matrix()`(원시 TF) → `transform()`(TF×IDF + 영안전 L2 정규화) *(핵심 수식 구현)*
+4. **[src/search_engine.py](src/search_engine.py)** — `doc_vectors @ query_vector` 코사인 유사도 계산, `rank_scores()` Top-K 결정적 정렬, pickle 저장/로드
+5. **[src/classifier.py](src/classifier.py)** — TF-IDF 행렬을 CSR 희소 행렬로 바꿔 Logistic Regression 학습·평가, 혼동 행렬 PNG 생성, 오분류 5건 마진 기여도 분석
+
+#### 2단계: 보너스 확장 모듈 (`src/bonus/`)
+6. **[src/bonus/tf_variations.py](src/bonus/tf_variations.py)** — Raw / Log / Double TF 변형 *(3번 `tfidf.py`의 확장)*
+7. **[src/bonus/bm25.py](src/bonus/bm25.py)** — TF 포화(`k1`)·길이 보정(`b`)을 적용한 Okapi BM25와 3문서 토이 수작업 검증
+8. **[src/bonus/inverted_index.py](src/bonus/inverted_index.py)** — 비영 가중치만 포스팅 리스트로 저장해 코사인 내적 가속 *(4번 `search_engine.py`의 최적화)*
+9. **[src/bonus/runner.py](src/bonus/runner.py)** — 6~8번을 묶어 일괄 실행·지연 시간 벤치마크·`artifacts/bonus_metrics.json` 저장
+
+> **팁**: [main.py](main.py)를 옆에 목차처럼 열어두고 1번 → 5번 → 6~9번 순서로 따라가면 각 함수가 어디서 호출되는지 한눈에 보입니다.
+
 ## 1. 구현 요약
 
 ### 가상환경(`.venv`) 설치 (iMac / macOS)
