@@ -96,6 +96,16 @@ A4_1/
 > **팁**: [main.py](main.py)를 옆에 목차처럼 열어두고 1번 → 5번 → 6~9번 순서로 따라가면 각 함수가 어디서 호출되는지 한눈에 보입니다.
 
 ## 1. 구현 요약
+최초 데이터 다운로드에는 네트워크가 필요하며 이후에는 `artifacts/data_cache`를 재사용합니다. Train dense TF-IDF 행렬만 약 770 MiB이므로 실험 시 여유 메모리를 확보합니다.
+
+| 데모 명령 | 하는 일 | 주요 결과 |
+| --- | --- | --- |
+| `verify_tfidf.py` | 직접 구현한 NumPy TF-IDF와 `scikit-learn` 결과 오차 비교 | `max_error=2.3315e-15`, `IDF error=0` (**PASS**) |
+| `main.py --query "space satellite launch orbit" --topk 5` | 입력한 질의와 코사인 유사도가 가장 높은 Train 문서 5건 검색 | 순위·유사도 점수·문서 ID·150자 스니펫 출력 |
+| `main.py --train-classifier` | Logistic Regression 4개 카테고리 분류기 학습·평가 | Accuracy `92.48%`, Macro-F1 `0.9253`, 혼동 행렬 PNG·지표 JSON 저장 |
+| `main.py --bonus` | 보너스 실험 3종(Raw/Log/Double TF, BM25, 역색인) 일괄 실행 | TF 변형별 정확도, BM25 토이 오차, 역색인 속도·동치성 출력 및 JSON 저장 |
+
+검증된 환경·설정과 각 실행 방식은 아래에 설명합니다.
 
 ### 빠른 시작: Git + `.venv` 설치 및 데모 실행
 
@@ -177,16 +187,9 @@ Top-5 rank match: 100%
 Index build: 0.522876s
 Bonus measurements saved to /Users/mpeg46551/A4_1/artifacts/bonus_metrics.json
 ```
-최초 데이터 다운로드에는 네트워크가 필요하며 이후에는 `artifacts/data_cache`를 재사용합니다. Train dense TF-IDF 행렬만 약 770 MiB이므로 실험 시 여유 메모리를 확보합니다.
 
-| 데모 명령 | 하는 일 | 주요 결과 |
-| --- | --- | --- |
-| `verify_tfidf.py` | 직접 구현한 NumPy TF-IDF와 `scikit-learn` 결과 오차 비교 | `max_error=2.3315e-15`, `IDF error=0` (**PASS**) |
-| `main.py --query "space satellite launch orbit" --topk 5` | 입력한 질의와 코사인 유사도가 가장 높은 Train 문서 5건 검색 | 순위·유사도 점수·문서 ID·150자 스니펫 출력 |
-| `main.py --train-classifier` | Logistic Regression 4개 카테고리 분류기 학습·평가 | Accuracy `92.48%`, Macro-F1 `0.9253`, 혼동 행렬 PNG·지표 JSON 저장 |
-| `main.py --bonus` | 보너스 실험 3종(Raw/Log/Double TF, BM25, 역색인) 일괄 실행 | TF 변형별 정확도, BM25 토이 오차, 역색인 속도·동치성 출력 및 JSON 저장 |
 
-검증된 환경·설정과 각 실행 방식은 아래에 설명합니다.
+
 
 ### 실행 방식 C: 단일 Jupyter 노트북
 

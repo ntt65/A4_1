@@ -22,7 +22,7 @@ def init_system():	# 데이터 로드·TF-IDF 학습·검색 엔진 생성을 �
     global _engine	# 모듈 전역 검색 엔진 변수(_engine)를 갱신하기 위해 선언
     (train_docs, y_train), (test_docs, y_test), target_names = load_data()	# 학습/테스트 문서·레이블과 4개 카테고리 이름 로드
     vectorizer = CustomTfidfVectorizer().fit(train_docs)	# 학습 문서만으로 어휘 사전과 IDF를 학습(데이터 누수 방지)
-    _engine = SearchEngine(vectorizer, train _docs)	# 학습 문서 전체의 정규화 TF-IDF 행렬로 검색 엔진 구성
+    _engine = SearchEngine(vectorizer, train_docs)	# 학습 문서 전체의 정규화 TF-IDF 행렬로 검색 엔진 구성
     return vectorizer, train_docs, y_train, test_docs, y_test, target_names	# 분류기·보너스 실험에서도 재사용할 수 있게 모두 반환
 
 
