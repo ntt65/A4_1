@@ -4,7 +4,9 @@ import {
   Pause,
   SkipForward,
   RotateCcw,
-  ArrowLeft,
+  ArrowRight,
+  BarChart3,
+  Code2,
   CheckCircle2,
   AlertTriangle,
   Search,
@@ -14,6 +16,7 @@ import {
   Pin,
 } from 'lucide-react';
 import { ENGLISH_STOPWORDS_SET, NEGATION_STOPWORDS_SET } from '../data/projectData';
+import type { DeepLinkIntent, NavigatePageFn } from '../data/navigationData';
 import {
   DEFAULT_ENGLISH_DOCS,
   DEFAULT_KOREAN_DOCS,
@@ -823,10 +826,14 @@ function cubicPath(x1: number, y1: number, x2: number, y2: number): string {
 }
 
 export interface NodeGraphExplorerProps {
-  onBackToPortfolio: () => void;
+  onNavigate?: NavigatePageFn;
+  deepLinkIntent?: DeepLinkIntent | null;
 }
 
-export const NodeGraphExplorer: React.FC<NodeGraphExplorerProps> = ({ onBackToPortfolio }) => {
+export const NodeGraphExplorer: React.FC<NodeGraphExplorerProps> = ({
+  onNavigate,
+  deepLinkIntent,
+}) => {
   const [taskMode, setTaskMode] = useState<GraphTaskMode>('search');
 
   // Step playback (TF Playground inspired Play/Step/Reset)
@@ -868,6 +875,20 @@ export const NodeGraphExplorer: React.FC<NodeGraphExplorerProps> = ({ onBackToPo
     }, 1150);
     return () => window.clearInterval(timer);
   }, [isPlaying, maxStage]);
+
+  // Apply explicit deep-link mode intent (search | classify) without resetting on normal tab switches
+  useEffect(() => {
+    if (!deepLinkIntent || deepLinkIntent.page !== 'node-graph') return;
+    if (deepLinkIntent.subTarget === 'search' || deepLinkIntent.subTarget === 'classify') {
+      setIsPlaying(false);
+      setTaskMode(deepLinkIntent.subTarget);
+      setHoveredTokenId(null);
+      setHoveredDocIdx(null);
+      setHoveredMatrixCell(null);
+      setHoveredClassKey(null);
+      setActiveStage(deepLinkIntent.subTarget === 'search' ? 5 : 4);
+    }
+  }, [deepLinkIntent]);
 
   const activeDocs = langMode === 'en' ? enDocs : koDocs;
   const activeSearchPresets = langMode === 'en' ? SEARCH_PRESETS : KOREAN_SEARCH_PRESETS;
@@ -1070,17 +1091,12 @@ export const NodeGraphExplorer: React.FC<NodeGraphExplorerProps> = ({ onBackToPo
     <div className="min-h-[calc(100vh-4rem)] bg-[#090E1A] text-slate-100 pb-14">
       {/* Top Hyperparameter & Playback Ribbon (TensorFlow Playground + Transformer Explainer style) */}
       <div className="border-b border-slate-800/90 bg-[#0D1424]/95">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          {/* Left: Playback controls + Mode switcher */}
+        <div className="mx-auto max-w-[1360px] px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+          {/* Left: Stage indicator + Playback controls + Mode switcher */}
           <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={onBackToPortfolio}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-sky-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>포트폴리오</span>
-            </button>
+            <span className="font-mono text-xs font-medium text-sky-400 whitespace-nowrap shrink-0">
+              05 / 08 · 체험 2
+            </span>
 
             <div className="h-5 w-px bg-slate-800 hidden sm:block" />
 
@@ -1329,7 +1345,57 @@ export const NodeGraphExplorer: React.FC<NodeGraphExplorerProps> = ({ onBackToPo
       </div>
 
       {/* Main Interactive Workspace */}
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 pt-4">
+      <div className="mx-auto max-w-[1360px] px-4 sm:px-6 pt-4">
+        {onNavigate && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/90 bg-[#0D1424]/85 px-4 py-2 text-xs">
+            <span className="text-slate-400 break-keep">
+              {taskMode === 'search'
+                ? '코사인 유사도 검색 그래프와 연관된 수식 시뮬레이터·M3 구현 코드로 바로 이동할 수 있습니다.'
+                : '로지스틱 회귀 선형 분류 그래프와 연관된 M4 결정 마진 코드·오분류 5건 실측으로 바로 이동할 수 있습니다.'}
+            </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {taskMode === 'search' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('simulator')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-sky-500/50 hover:text-sky-300 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>04 시뮬레이터</span>
+                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('code-review', 'm3')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/20 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Code2 className="w-3 h-3" aria-hidden="true" />
+                    <span>06 M3 검색 코드</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('code-review', 'm4')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Code2 className="w-3 h-3" aria-hidden="true" />
+                    <span>06 M4 분류 코드</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('benchmarks', 'misclassified')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-rose-400/50 hover:text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <BarChart3 className="w-3 h-3" aria-hidden="true" />
+                    <span>07 오분류 5건 실측</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         {taskMode === 'search' ? (
           <div className="space-y-3">
             {/* Compact Row 1: Query Input + Inline Scenario Presets (Transformer Explainer style) */}

@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowRight, Code2, GitBranch, TrendingUp } from 'lucide-react';
 import {
   CLASS_METRICS,
   CONFUSION_MATRIX,
@@ -7,6 +8,7 @@ import {
   MISCLASSIFIED_CASES,
   TF_VARIANTS_DATA,
 } from '../data/projectData';
+import type { DeepLinkIntent, NavigatePageFn } from '../data/navigationData';
 import {
   BENCHMARK_CODE_SPECS,
   BENCHMARK_VARIABLE_INSPECTORS,
@@ -15,6 +17,11 @@ import {
 import { FormulaTooltip, MathFrac, MathParen } from './FormulaTooltip';
 import { StepCodeAccordion } from './StepCodeAccordion';
 import { TfCurveComparisonChart } from './TfCurveComparisonChart';
+
+interface BenchmarksSectionProps {
+  onNavigate?: NavigatePageFn;
+  deepLinkIntent?: DeepLinkIntent | null;
+}
 
 interface BarTooltipState {
   label: string;
@@ -43,7 +50,7 @@ function getClassMatrixBreakdown(idx: number) {
   return { tp, colVals, rowVals, predSum, actualSum, fpDetails, fnDetails };
 }
 
-export function BenchmarksSection() {
+export function BenchmarksSection({ onNavigate, deepLinkIntent }: BenchmarksSectionProps) {
   const [barTooltip, setBarTooltip] = useState<BarTooltipState | null>(null);
   const [openCodes, setOpenCodes] = useState<Record<BenchmarkCodeKey, boolean>>({
     classifier: false,
@@ -51,6 +58,26 @@ export function BenchmarksSection() {
     inverted: false,
     tf_bm25: false,
   });
+
+  useEffect(() => {
+    if (!deepLinkIntent || deepLinkIntent.page !== 'benchmarks') return;
+    const focus = deepLinkIntent.subTarget;
+    if (
+      focus === 'classifier' ||
+      focus === 'misclassified' ||
+      focus === 'inverted' ||
+      focus === 'tf-bm25'
+    ) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          const targetEl = document.getElementById(`benchmark-${focus}`);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+    }
+  }, [deepLinkIntent]);
 
   const toggleCode = (key: BenchmarkCodeKey) => {
     setOpenCodes((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -69,21 +96,47 @@ export function BenchmarksSection() {
   const divScale = 520; // px per 1.0 score unit
 
   return (
-    <section id="benchmarks" className="py-16 lg:py-20">
-      <div className="mx-auto max-w-[1200px] px-6">
-        <div className="max-w-3xl">
-          <p className="text-xs font-medium text-sky-400">실측 실험 리포트 &amp; 보너스 벤치마크</p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            분류 성능, 실제 오분류 5건 및 역색인 가속 실측
-          </h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-slate-400">
-            20 Newsgroups 4개 범주(Train 3,029건 · Test 758건, <code className="font-mono">random_state=42</code>)에서
-            측정한 혼동 행렬, 오분류 기여도 분해, TF 변형 및 역색인 성능 비교입니다.
-          </p>
+    <section id="benchmarks" className="pt-6 pb-12 lg:pt-8 lg:pb-14">
+      <div className="mx-auto max-w-[1280px] px-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <p className="font-mono text-xs font-medium text-sky-400">
+              07 / 08 · 정량 검증 · 실측 실험 리포트 &amp; 보너스 벤치마크
+            </p>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl break-keep">
+              분류 성능, 실제 오분류 5건 및 역색인 가속 실측
+            </h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-slate-400 break-keep">
+              20 Newsgroups 4개 범주(Train 3,029건 · Test 758건, <code className="font-mono">random_state=42</code>)에서
+              측정한 혼동 행렬, 오분류 기여도 분해, TF 변형 및 역색인 성능 비교입니다.
+            </p>
+          </div>
+
+          {onNavigate && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('code-review', 'm4')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111827] px-3 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/50 hover:text-sky-300 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Code2 className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                <span>05 M4 분류 코드</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('engineering', 'scaling')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>07 BM25 심화 설계</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Grouped Bar SVG Chart: Per-Category Precision / Recall / F1-Score */}
-        <div className="mt-8 rounded-xl border border-slate-800 bg-[#111827] p-6">
+        <div id="benchmark-classifier" className="scroll-mt-20 mt-7 rounded-xl border border-slate-800 bg-[#111827] p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-base font-semibold text-slate-100">
@@ -635,21 +688,43 @@ export function BenchmarksSection() {
         </div>
 
         {/* Row 2: 5 Actual Misclassified Test Cases */}
-        <div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-6">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+        <div id="benchmark-misclassified" className="scroll-mt-20 mt-6 rounded-xl border border-slate-800 bg-[#111827] p-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="font-mono text-[11px] font-semibold text-sky-400">
                 필수 과제 · src/classifier.py (LogisticRegression 가중치 분해)
               </div>
-              <h3 className="mt-0.5 text-base font-semibold text-slate-100">
+              <h3 className="mt-0.5 text-base font-semibold text-slate-100 break-keep">
                 실제 Test 오분류 5건 기여도 분석 (Test ID: 3, 5, 13, 19, 25)
               </h3>
             </div>
-            <span className="font-mono text-xs text-slate-400 shrink-0">
-              Δ = (b_ŷ − b_y) + Σ x_t (w_ŷ,t − w_y,t)
-            </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <span className="font-mono text-xs text-slate-400">
+                Δ = (b_ŷ − b_y) + Σ x_t (w_ŷ,t − w_y,t)
+              </span>
+              {onNavigate && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('code-review', 'm4')}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/20 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Code2 className="h-3 w-3" aria-hidden="true" />
+                    <span>M4 마진 코드</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('node-graph', 'classify')}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-[#090E1A] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-emerald-400/50 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <GitBranch className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <span>분류 노드 그래프</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-400 break-keep">
             Test 데이터에서 실제 레이블(<code className="font-mono text-emerald-300">y</code>)과 예측(<code className="font-mono text-rose-300">ŷ</code>)이 어긋난 57건 중 앞선 5건을 뽑아, 오판을 일으킨 로짓 점수 차이(<code className="font-mono text-slate-200">Δ &gt; 0</code>)를 클래스 기본 편향(절편 차이)과 단어별 가중치 기여 합으로 분해해 원인을 진단했습니다.
           </p>
 
@@ -872,21 +947,33 @@ export function BenchmarksSection() {
         {/* Row 3: Bonus Benchmarks (Stacked Vertically for Full-Width Code Readability) */}
         <div className="mt-6 space-y-6">
           {/* Inverted Index Speedup */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div id="benchmark-inverted" className="scroll-mt-20 rounded-xl border border-slate-800 bg-[#111827] p-6">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div className="font-mono text-[11px] font-semibold text-emerald-400">
                   보너스 과제 · src/bonus/inverted_index.py (NumPy + dict 직접 구현)
                 </div>
-                <h3 className="mt-0.5 text-base font-semibold text-slate-100">
+                <h3 className="mt-0.5 text-base font-semibold text-slate-100 break-keep">
                   역색인(Inverted Index) 검색 지연 단축 실측
                 </h3>
               </div>
-              <span className="font-mono text-xs text-emerald-400 tabular-nums">
-                최대 점수 오차 0.0 · Top-5 일치 100%
-              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="font-mono text-xs text-emerald-400 tabular-nums">
+                  최대 점수 오차 0.0 · Top-5 일치 100%
+                </span>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('code-review', 'bonus')}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Code2 className="h-3 w-3" aria-hidden="true" />
+                    <span>Bonus 역색인 코드</span>
+                  </button>
+                )}
+              </div>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400 break-keep">
               33,297차원 전체를 곱하는 Dense 행렬 스캔 대신, 질의에 등장한 단어의 포스팅 리스트(비영 문서 목록)만 순회해 0 곱셈을 완전히 건너뛰므로 수학적으로 동일한 점수(오차 0.0)를 수십 배 빠르게 계산합니다.
               <span className="ml-1.5 font-mono text-[11px] text-slate-500">
                 인덱스 구축 0.4633s · BLAS 2스레드 3회 중앙값
@@ -935,21 +1022,43 @@ export function BenchmarksSection() {
           </div>
 
           {/* TF Variations & BM25 Summary */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div id="benchmark-tf-bm25" className="scroll-mt-20 rounded-xl border border-slate-800 bg-[#111827] p-6">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div className="font-mono text-[11px] font-semibold text-emerald-400">
                   보너스 과제 · src/bonus/tf_variations.py · bm25.py (NumPy 직접 구현)
                 </div>
-                <h3 className="mt-0.5 text-base font-semibold text-slate-100">
+                <h3 className="mt-0.5 text-base font-semibold text-slate-100 break-keep">
                   TF 변형 (Raw · Log · Double) 비교 &amp; BM25 Okapi 검증
                 </h3>
               </div>
-              <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
-                BM25 독립 수식 오차 2.2204e-16
-              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+                  BM25 독립 수식 오차 2.2204e-16
+                </span>
+                {onNavigate && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('code-review', 'bonus')}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Code2 className="h-3 w-3" aria-hidden="true" />
+                      <span>Bonus TF·BM25 코드</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('engineering', 'scaling')}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-[#090E1A] px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:border-sky-500/50 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>BM25 수학 심화</span>
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400 break-keep">
               단어 반복 횟수를 그대로 쓰는 기본 Raw TF와 반복 증가 폭을 완만하게 꺾는 Log·Double TF, 그리고 분수식 포화·문서 길이 보정을 결합한 BM25 Okapi의 동작 차이를 수식·곡선·분류 실측으로 함께 비교합니다.
             </p>
 

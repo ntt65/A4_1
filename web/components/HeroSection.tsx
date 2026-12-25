@@ -1,247 +1,367 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { GITHUB_REPO_URL, HERO_METRICS, PPT_PDF_URL, QNA_DOC_URL } from '../data/projectData';
+import type { NavigatePageFn, PageId, PageSubTarget } from '../data/navigationData';
 
-interface VectorPreviewDoc {
-  id: string;
-  label: string;
-  topic: string;
-  angleDeg: number; // angle from x-axis in first quadrant (0..90)
-  queryAngleDeg: number;
+interface HeroSectionProps {
+  onNavigate?: NavigatePageFn;
 }
 
-const PREVIEW_VECTORS: VectorPreviewDoc[] = [
-  { id: 'd1', label: 'D1 (우주 위성)', topic: 'sci.space', angleDeg: 28, queryAngleDeg: 20 },
-  { id: 'd2', label: 'D2 (3D 그래픽)', topic: 'comp.graphics', angleDeg: 52, queryAngleDeg: 20 },
-  { id: 'd3', label: 'D3 (야구 투수)', topic: 'rec.sport.baseball', angleDeg: 78, queryAngleDeg: 20 },
+interface TargetLinkMeta {
+  page: PageId;
+  subTarget?: PageSubTarget;
+  linkLabel: string;
+}
+
+const HERO_METRIC_TARGETS: Record<string, TargetLinkMeta> = {
+  '92.48%': {
+    page: 'benchmarks',
+    subTarget: 'classifier',
+    linkLabel: '07 실측 지표 · 분류 성능',
+  },
+  '2.33e-15': {
+    page: 'code-review',
+    subTarget: 'm2',
+    linkLabel: '06 코드 리뷰 · M2 검증',
+  },
+  '0.33 ms': {
+    page: 'benchmarks',
+    subTarget: 'inverted',
+    linkLabel: '07 실측 지표 · 역색인 가속',
+  },
+  '2.22e-16': {
+    page: 'benchmarks',
+    subTarget: 'tf-bm25',
+    linkLabel: '07 실측 지표 · BM25 검증',
+  },
+};
+
+const PROJECT_PILLARS: {
+  num: string;
+  kicker: string;
+  title: string;
+  body: string;
+  meta: string;
+  page: PageId;
+  subTarget?: PageSubTarget;
+  linkLabel: string;
+}[] = [
+  {
+    num: '01',
+    kicker: '구현 목표 · 수치 동치성',
+    title: 'NumPy 직접 구현 목표',
+    body: '외부 벡터라이저에 의존하지 않고 TF × 고정 IDF → L2 정규화 → D̂ @ q̂ 전체 파이프라인을 NumPy(float64)로 직접 구현하고, scikit-learn 대비 최대 절대 오차 1e-6 이하 기준을 실측 2.33e-15로 검증했습니다.',
+    meta: 'TF × 고정 IDF · Zero-safe L2 · 최대 오차 2.33e-15',
+    page: 'math',
+    linkLabel: '03 수학 원리 · TF-IDF → 코사인 내적 설명 보기',
+  },
+  {
+    num: '02',
+    kicker: '데이터 정제 · 누수 차단',
+    title: '데이터셋 및 누수 방지',
+    body: '20 Newsgroups 4범주에서 빈 본문 107건을 제거한 3,787건을 Train 3,029건 / Test 758건(8:2 층화 분할, SEED=42)으로 분리하고, Train에서만 어휘 33,297개와 IDF를 고정 학습해 평가 누수(Data Leakage)를 차단했습니다.',
+    meta: '정제 3,787건 · Train 3,029 / Test 758 · |V| = 33,297',
+    page: 'architecture',
+    linkLabel: '02 아키텍처 · 데이터 정제 및 Q1–Q5 근거 보기',
+  },
+  {
+    num: '03',
+    kicker: '오차 분석 · 확장 방향',
+    title: 'BoW 한계와 확장 맥락',
+    body: '테스트 오분류 5건의 단어별 가중치 기여도를 분해해 범주 간 어휘 중첩과 어순·부정어 손실이라는 BoW(Bag-of-Words)의 구조적 한계를 실측으로 확인하고, 이를 보완하는 밀집 임베딩(Dense Bi-encoder) 확장 흐름으로 연결했습니다.',
+    meta: '오분류 5건 마진 분해 · 어순/부정어 손실 · Dense 확장',
+    page: 'engineering',
+    subTarget: 'roadmap',
+    linkLabel: '08 심화 설계 · BoW 한계 및 Dense 임베딩 로드맵 보기',
+  },
 ];
 
-export function HeroSection() {
-  const [selectedId, setSelectedId] = useState<string>('d1');
-  const active = PREVIEW_VECTORS.find((v) => v.id === selectedId) ?? PREVIEW_VECTORS[0];
+const MISSION_SCOPE_ROWS: {
+  stage: string;
+  name: string;
+  modules: string;
+  scope: string;
+  result: string;
+  page: PageId;
+  subTarget: PageSubTarget;
+}[] = [
+  {
+    stage: 'M1',
+    name: '전처리 · 분할',
+    modules: 'TextPreprocessor · a4-1-en-v1',
+    scope: '영문 소문자 정규화, 정규식 토큰화, 고정 불용어(151개) 제거, 빈 본문 107건 필터링 후 8:2 층화 분할',
+    result: '정제 3,787건 (Train 3,029 / Test 758)',
+    page: 'code-review',
+    subTarget: 'm1',
+  },
+  {
+    stage: 'M2',
+    name: 'TF-IDF 벡터화',
+    modules: 'CustomTfidfVectorizer',
+    scope: 'Train 전용 fit() 어휘·Smooth IDF 고정, count_matrix() Raw TF 생성, transform() TF×IDF 및 Zero-safe L2 정규화',
+    result: '|V| = 33,297 · sklearn 오차 2.33e-15',
+    page: 'code-review',
+    subTarget: 'm2',
+  },
+  {
+    stage: 'M3',
+    name: '코사인 검색',
+    modules: 'DocumentSearchEngine',
+    scope: '단위 벡터 행렬-벡터 곱(scores = D̂ @ q̂) 단일 연산으로 전체 문서 유사도 산출, Top-K 정렬 및 OOV 안전 처리',
+    result: 'sklearn cosine 최대 오차 2.22e-16',
+    page: 'code-review',
+    subTarget: 'm3',
+  },
+  {
+    stage: 'M4',
+    name: '분류 · 오차 분석',
+    modules: 'CSR · LogisticRegression',
+    scope: '희소 행렬(CSR) 변환 기반 4범주 선형 분류기 학습, 혼동 행렬 평가 및 실제 오분류 5건의 단어 기여도·마진 분해',
+    result: 'Test Accuracy 92.48% (701 / 758)',
+    page: 'code-review',
+    subTarget: 'm4',
+  },
+  {
+    stage: 'Bonus',
+    name: '역색인 · TF 변형 · BM25',
+    modules: 'InvertedIndex · BM25 Okapi',
+    scope: '포스팅 리스트 역색인으로 후보 문서 축소 가속 및 Raw·Log·Double TF, BM25(k1=1.5, b=0.75) 랭킹 성능 비교',
+    result: '평균 0.33 ms (73×~193× 가속)',
+    page: 'code-review',
+    subTarget: 'bonus',
+  },
+];
 
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const deltaDeg = Math.abs(active.angleDeg - active.queryAngleDeg);
-  const cosSim = Math.cos(toRad(deltaDeg));
-
-  // SVG unit circle coordinates (origin at 48, 224; radius 168)
-  const ox = 48;
-  const oy = 224;
-  const r = 168;
-  const qx = ox + r * Math.cos(toRad(active.queryAngleDeg));
-  const qy = oy - r * Math.sin(toRad(active.queryAngleDeg));
-  const dx = ox + r * Math.cos(toRad(active.angleDeg));
-  const dy = oy - r * Math.sin(toRad(active.angleDeg));
-
-  // Arc between query and selected doc at radius 64
-  const ar = 64;
-  const a1x = ox + ar * Math.cos(toRad(active.queryAngleDeg));
-  const a1y = oy - ar * Math.sin(toRad(active.queryAngleDeg));
-  const a2x = ox + ar * Math.cos(toRad(active.angleDeg));
-  const a2y = oy - ar * Math.sin(toRad(active.angleDeg));
-
+export function HeroSection({ onNavigate }: HeroSectionProps) {
   return (
-    <section id="overview" className="border-b border-slate-800/80 pt-14 pb-16 lg:pt-20 lg:pb-20">
-      <div className="mx-auto max-w-[1200px] px-6">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-stretch">
-          {/* Left: Editorial Headline & Core Narrative */}
-          <div className="flex flex-col justify-between lg:col-span-7">
-            <div>
-              <p className="text-xs font-medium text-slate-400 font-mono tabular-nums">
-                <span>Python 3.14.7</span>
-                <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
-                <span>NumPy 2.5.4</span>
-                <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
-                <span>scikit-learn 1.9.1</span>
-                <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
-                <span className="text-sky-400">20 Newsgroups (3,787건)</span>
-              </p>
+    <section id="overview" className="pt-8 pb-12 lg:pt-10 lg:pb-14">
+      <div className="mx-auto max-w-[1280px] px-6">
+        {/* Single-Column Full-Width Editorial Hero */}
+        <div className="max-w-4xl">
+          <p className="font-mono text-xs font-medium text-slate-400 tabular-nums">
+            <span className="text-sky-400">01 / 08 · 개요</span>
+            <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
+            <span>Python 3.14.7</span>
+            <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
+            <span>NumPy 2.5.4</span>
+            <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
+            <span>scikit-learn 1.9.1</span>
+            <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
+            <span className="text-slate-300">20 Newsgroups 4범주 (3,787건)</span>
+          </p>
 
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-50 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.18]">
-                A4-1 문서 검색 및 분류 시스템
-              </h1>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-50 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.16] break-keep">
+            A4-1 문서 검색 및 분류 시스템
+          </h1>
 
-              <p className="mt-4 max-w-2xl text-lg font-medium text-sky-300/95">
-                원하는 내용이 들어있는 문서를 똑똑하게 찾아주는 검색기 만들기
-              </p>
+          <p className="mt-3 text-lg font-medium text-sky-300/95 break-keep sm:text-xl">
+            원하는 내용이 들어있는 문서를 똑똑하게 찾아주는 검색기 만들기
+          </p>
 
-              <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-slate-300">
-                텍스트 토큰화, 고정 불용어 제거(<code className="font-mono text-slate-200">a4-1-en-v1</code>),
-                Smooth TF-IDF 벡터화, L2 정규화 기반 코사인 유사도 검색, 그리고 LogisticRegression 문서 분류와
-                보너스 BM25·역색인까지 NumPy로 직접 구현하고 Scikit-learn 실측 결과와 수치 동치성을 검증한 프로젝트입니다.
-              </p>
-            </div>
+          <p className="mt-3.5 text-[15px] leading-relaxed text-slate-300 break-keep sm:text-base">
+            텍스트 토큰화, 고정 불용어 제거(<code className="font-mono text-slate-200">a4-1-en-v1</code>),
+            Smooth TF-IDF 벡터화, L2 정규화 기반 코사인 유사도 검색, 그리고 LogisticRegression 문서 분류와
+            보너스 BM25·역색인까지 NumPy로 직접 구현하고 Scikit-learn 실측 결과와 수치 동치성을 검증한 프로젝트입니다.
+          </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <a
-                href="#simulator"
-                className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 transition-colors"
-              >
-                <span>2-Phase 파이프라인 시뮬레이터 체험</span>
-                <ArrowDown className="h-4 w-4" aria-hidden="true" />
-              </a>
+          {/* External Reference Links Only */}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <a
+              href={QNA_DOC_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-4 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-sky-200 transition-colors"
+            >
+              <span>기술 Q&amp;A</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+            </a>
 
-              <a
-                href={QNA_DOC_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-medium text-slate-200 hover:border-slate-500 hover:text-white transition-colors"
-              >
-                <span>기술 Q&amp;A 원문</span>
-                <ArrowUpRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-              </a>
+            <a
+              href={PPT_PDF_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-4 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-sky-200 transition-colors"
+            >
+              <span>설계 리뷰 PDF (17p)</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+            </a>
 
-              <a
-                href={PPT_PDF_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-2 text-sm font-medium text-slate-400 hover:text-sky-300 transition-colors"
-              >
-                <span>설계 리뷰 PDF (17p)</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-
-              <a
-                href={GITHUB_REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-2 text-sm font-medium text-slate-400 hover:text-sky-300 transition-colors"
-              >
-                <span>ntt65/A4_1</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-
-          {/* Right: Interactive L2 Unit-Circle Cosine Geometry Diagram */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#111827] p-6 lg:col-span-5">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-100">L2 단위 벡터 코사인 공간</h2>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  벡터 길이를 1로 정규화하면 내적(<code className="font-mono text-slate-300">d̂·q̂</code>)이 곧 두 벡터 사이 각도 <code className="font-mono text-slate-300">cos(θ)</code>가 됩니다. 아래 문서를 눌러 각도가 좁아질수록 유사도가 1에 가까워지는 변화를 확인하세요.
-                </p>
-              </div>
-              <div className="text-right font-mono tabular-nums">
-                <div className="text-[11px] text-slate-400">cos(θ) = d̂ · q̂</div>
-                <div className="text-lg font-semibold text-emerald-400">{cosSim.toFixed(4)}</div>
-              </div>
-            </div>
-
-            <div className="my-4 flex items-center justify-center">
-              <svg
-                viewBox="0 0 280 250"
-                className="h-[220px] w-full max-w-[290px]"
-                role="img"
-                aria-label="L2 정규화된 질의 벡터와 문서 벡터 간의 코사인 유사도 각도 시각화"
-              >
-                {/* Coordinate grid */}
-                <line x1={ox} y1={22} x2={ox} y2={oy} stroke="#334155" strokeWidth="1" />
-                <line x1={ox} y1={oy} x2={252} y2={oy} stroke="#334155" strokeWidth="1" />
-
-                {/* Unit circle quarter arc (||x||2 = 1.0) */}
-                <path
-                  d={`M ${ox} ${oy - r} A ${r} ${r} 0 0 1 ${ox + r} ${oy}`}
-                  fill="none"
-                  stroke="#1E293B"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 4"
-                />
-                <text x={ox + r - 48} y={oy - r + 16} fill="#64748B" fontSize="10" fontFamily="IBM Plex Mono, monospace">
-                  ||x̂||₂ = 1.0
-                </text>
-
-                {/* Non-selected doc rays */}
-                {PREVIEW_VECTORS.filter((v) => v.id !== active.id).map((v) => {
-                  const vx = ox + r * Math.cos(toRad(v.angleDeg));
-                  const vy = oy - r * Math.sin(toRad(v.angleDeg));
-                  return (
-                    <g key={v.id} opacity="0.35">
-                      <line x1={ox} y1={oy} x2={vx} y2={vy} stroke="#64748B" strokeWidth="1.5" />
-                      <circle cx={vx} cy={vy} r="3.5" fill="#64748B" />
-                    </g>
-                  );
-                })}
-
-                {/* Angle arc between query and active document */}
-                <path
-                  d={`M ${a1x} ${a1y} A ${ar} ${ar} 0 0 0 ${a2x} ${a2y}`}
-                  fill="none"
-                  stroke="#38BDF8"
-                  strokeWidth="1.5"
-                  strokeOpacity="0.8"
-                />
-                <text
-                  x={ox + (ar + 16) * Math.cos(toRad((active.queryAngleDeg + active.angleDeg) / 2))}
-                  y={oy - (ar + 16) * Math.sin(toRad((active.queryAngleDeg + active.angleDeg) / 2))}
-                  fill="#7DD3FC"
-                  fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
-                >
-                  {deltaDeg}°
-                </text>
-
-                {/* Query unit vector */}
-                <line x1={ox} y1={oy} x2={qx} y2={qy} stroke="#38BDF8" strokeWidth="2.5" />
-                <circle cx={qx} cy={qy} r="4.5" fill="#38BDF8" />
-                <text x={qx + 8} y={qy + 4} fill="#38BDF8" fontSize="11" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
-                  q̂ (Query)
-                </text>
-
-                {/* Active Document unit vector */}
-                <line x1={ox} y1={oy} x2={dx} y2={dy} stroke="#34D399" strokeWidth="2.5" />
-                <circle cx={dx} cy={dy} r="4.5" fill="#34D399" />
-                <text x={dx + 8} y={dy - 4} fill="#34D399" fontSize="11" fontWeight="600" fontFamily="IBM Plex Mono, monospace">
-                  d̂ ({active.id.toUpperCase()})
-                </text>
-
-                {/* Axis labels */}
-                <text x={228} y={oy + 16} fill="#64748B" fontSize="10" fontFamily="IBM Plex Mono, monospace">
-                  space
-                </text>
-                <text x={ox - 34} y={32} fill="#64748B" fontSize="10" fontFamily="IBM Plex Mono, monospace">
-                  sport
-                </text>
-              </svg>
-            </div>
-
-            <div className="flex items-center gap-1.5 rounded-lg bg-[#090E1A] p-1">
-              {PREVIEW_VECTORS.map((vec) => {
-                const isSelected = vec.id === active.id;
-                return (
-                  <button
-                    key={vec.id}
-                    type="button"
-                    onClick={() => setSelectedId(vec.id)}
-                    className={`flex-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                      isSelected
-                        ? 'bg-slate-800 text-slate-100'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {vec.label}
-                  </button>
-                );
-              })}
-            </div>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-4 py-2 text-xs font-medium text-slate-200 hover:border-emerald-500/60 hover:text-emerald-200 transition-colors"
+            >
+              <span>ntt65/A4_1</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            </a>
           </div>
         </div>
 
-        {/* Full-Width 4-Column Empirical KPI Proof Strip */}
-        <div className="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-2 lg:grid-cols-4">
-          {HERO_METRICS.map((metric) => (
-            <div key={metric.label} className="bg-[#111827] px-5 py-5">
-              <div
-                className={`font-mono text-2xl font-semibold tracking-tight tabular-nums ${
-                  metric.accent === 'emerald' ? 'text-emerald-400' : 'text-sky-400'
-                }`}
+        {/* Full-Width 4-Column Clickable Empirical KPI Proof Strip */}
+        <div className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-2 lg:grid-cols-4">
+          {HERO_METRICS.map((metric) => {
+            const target = HERO_METRIC_TARGETS[metric.value];
+            return (
+              <button
+                key={metric.label}
+                type="button"
+                onClick={() => target && onNavigate?.(target.page, target.subTarget)}
+                className="group flex flex-col justify-between bg-[#111827] px-5 py-4 text-left transition-colors hover:bg-[#141D31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 cursor-pointer"
               >
-                {metric.value}
-              </div>
-              <div className="mt-1.5 text-sm font-medium text-slate-100">{metric.label}</div>
-              <div className="mt-1 text-xs text-slate-400 tabular-nums">{metric.detail}</div>
+                <div>
+                  <div
+                    className={`font-mono text-2xl font-semibold tracking-tight tabular-nums ${
+                      metric.accent === 'emerald' ? 'text-emerald-400' : 'text-sky-400'
+                    }`}
+                  >
+                    {metric.value}
+                  </div>
+                  <div className="mt-1 text-sm font-medium text-slate-100 break-keep group-hover:text-white transition-colors">
+                    {metric.label}
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-400 tabular-nums break-keep">{metric.detail}</div>
+                </div>
+                {target && (
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-800/80 pt-2.5 font-mono text-[11px] text-slate-400 group-hover:text-sky-300 transition-colors">
+                    <span>{target.linkLabel}</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Project Goals & Dataset Rules (Full-Width Clickable Vertical Cards) */}
+        <div className="mt-10">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-slate-100 sm:text-xl">
+                프로젝트 학습 목적 및 데이터셋 규칙
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400 break-keep sm:text-sm">
+                직접 구현 기준, 평가 누수 차단 원칙, 그리고 실측 오차에서 도출한 차세대 확장 맥락입니다. 카드를 클릭하면 상세 설명으로 이동합니다.
+              </p>
             </div>
-          ))}
+            <span className="font-mono text-xs text-slate-400 tabular-nums">
+              SEED = 42 · float64 · Train 어휘 고정
+            </span>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-4">
+            {PROJECT_PILLARS.map((pillar) => (
+              <button
+                key={pillar.num}
+                type="button"
+                onClick={() => onNavigate?.(pillar.page, pillar.subTarget)}
+                className="group w-full rounded-xl border border-slate-800 bg-[#111827] p-6 text-left transition-colors hover:border-sky-500/60 hover:bg-[#141D31]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <span className="font-mono text-xs font-semibold text-sky-400 tabular-nums">
+                      {pillar.num}
+                    </span>
+                    <h3 className="text-base font-bold text-slate-100 break-keep transition-colors group-hover:text-sky-200 sm:text-lg">
+                      {pillar.title}
+                    </h3>
+                    <span className="font-mono text-xs text-slate-400">· {pillar.kicker}</span>
+                  </div>
+                  <span className="font-mono text-xs text-emerald-300/90 tabular-nums">
+                    {pillar.meta}
+                  </span>
+                </div>
+
+                <p className="mt-3 text-sm leading-relaxed text-slate-300 break-keep sm:text-[15px]">
+                  {pillar.body}
+                </p>
+
+                <div className="mt-4 flex items-center justify-end gap-1.5 border-t border-slate-800/80 pt-3 font-mono text-xs text-slate-400 transition-colors group-hover:text-sky-300">
+                  <span>{pillar.linkLabel}</span>
+                  <ArrowRight
+                    className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Mission Implementation Scope Summary Table (Clickable Rows → Code Review M1~Bonus) */}
+        <div className="mt-10">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-slate-100 sm:text-xl">
+                미션 구현 범위 요약
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400 break-keep sm:text-sm">
+                노트북(<code className="font-mono text-slate-300">A4_1_mission.ipynb</code>)에 구현된 M1~M4 필수 과제와 보너스 확장 모듈의 전체 범위와 검증 결과입니다. 각 행을 클릭하면 해당 코드 리뷰로 이동합니다.
+              </p>
+            </div>
+            <span className="font-mono text-xs text-slate-400 tabular-nums">
+              5개 모듈 · 전 단계 실측 검증 완료
+            </span>
+          </div>
+
+          <div className="mt-4 overflow-x-auto rounded-xl border border-slate-800 bg-[#111827]">
+            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-800 bg-[#0D1424] font-mono text-xs text-slate-400">
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">단계</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">구현 영역</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">핵심 모듈</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">주요 연산 및 설계 규칙</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">실측 검증 결과</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap text-right">이동</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {MISSION_SCOPE_ROWS.map((row) => (
+                  <tr
+                    key={row.stage}
+                    tabIndex={0}
+                    role="link"
+                    onClick={() => onNavigate?.(row.page, row.subTarget)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onNavigate?.(row.page, row.subTarget);
+                      }
+                    }}
+                    className="group cursor-pointer transition-colors hover:bg-[#141D31] focus-visible:outline-none focus-visible:bg-[#141D31]"
+                  >
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-sky-400 whitespace-nowrap align-top">
+                      {row.stage}
+                    </td>
+                    <td className="px-4 py-3.5 font-semibold text-slate-100 whitespace-nowrap align-top group-hover:text-sky-200 transition-colors">
+                      {row.name}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-300 whitespace-nowrap align-top">
+                      {row.modules}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs leading-relaxed text-slate-300 break-keep align-top sm:text-[13px]">
+                      {row.scope}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-emerald-300 whitespace-nowrap tabular-nums align-top">
+                      {row.result}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-400 whitespace-nowrap text-right align-top group-hover:text-sky-300 transition-colors">
+                      <span className="inline-flex items-center gap-1">
+                        <span>코드</span>
+                        <ArrowRight
+                          className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
