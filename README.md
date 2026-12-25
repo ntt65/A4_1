@@ -11,7 +11,7 @@ NumPy로 TF-IDF와 코사인 검색을 구현하고, 20 Newsgroups 네 카테고
 | 평가 질문별 답변과 확인 근거 | [평가 Q&A: 16개 질문·보너스](docs/A4_1_eval_QnA.md) |
 | 한 파일에서 처음부터 실행 | [A4_1_mission.ipynb](A4_1_mission.ipynb) |
 | 발표와 완료 상태 확인 | [발표 개요](docs/A4_1_presentation_outline.md), [실행 체크표](docs/repo_readme/docs_03_verification_and_checklists.md) |
-| 다운로드용 소스와 실측 근거 | [소스 ZIP](A4_1_complete_project_source.zip), [명령별 실행 기록](artifacts/verification_results.json), [노트북 실행 기록](artifacts/notebook_verification.json) |
+| 실측 근거 | [명령별 실행 기록](artifacts/verification_results.json), [노트북 실행 기록](artifacts/notebook_verification.json) |
 
 ## 폴더 구조 및 파일 역할
 
@@ -97,34 +97,40 @@ A4_1/
 
 ## 1. 구현 요약
 
-### 가상환경(`.venv`) 설치 (iMac / macOS)
+### 빠른 시작: Git + `.venv` 설치 및 데모 실행
 
-프로젝트 루트에 `.venv`가 없으면 Homebrew Python 3.12로 가상환경을 생성한 뒤 의존성을 설치합니다. macOS 기본 `/usr/bin/python3`(3.9.6)는 `requirements.txt`의 패키지 버전과 호환되지 않습니다.
+저장소를 받은 뒤 프로젝트 루트에서 `.venv` 가상환경을 만들고 데모 명령을 실행합니다. 아래처럼 가상환경의 Python 경로를 직접 지정하면 활성화 명령 없이 바로 실행할 수 있습니다.
+
+**macOS / iMac (`zsh`)**
+
+> macOS 기본 `/usr/bin/python3`(3.9.6)는 `requirements.txt`의 패키지 버전과 호환되지 않으므로 Homebrew Python 3.12로 `.venv`를 만듭니다.
 
 ```bash
-/usr/local/opt/python@3.12/bin/python3.12 -m venv .venv
+git clone https://github.com/ntt65/A4_1.git
+cd A4_1
+
+# .venv가 없으면 생성 후 패키지 설치
+test -x .venv/bin/python || /usr/local/opt/python@3.12/bin/python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-```
 
-### Windows PowerShell 빠른 실행
-
-프로젝트 루트에서 실행합니다. 기존 `.venv`가 있으면 그대로 사용하며, 아래처럼 가상환경의 Python 경로를 직접 지정하면 활성화 명령 없이 실행할 수 있습니다. 
-imac
-```bash
-/Users/mpeg46551/A4_1/.venv/bin/python -m pip install -r requirements.txt
+# 데모 실행
 .venv/bin/python verify_tfidf.py
 .venv/bin/python main.py --query "space satellite launch orbit" --topk 5
 .venv/bin/python main.py --train-classifier
 .venv/bin/python main.py --bonus
 ```
 
-win
+**Windows (PowerShell)**
 
 ```powershell
-cd D:\git\A4_1
+git clone https://github.com/ntt65/A4_1.git
+cd A4_1
+
+# .venv가 없으면 생성 후 패키지 설치
 if (-not (Test-Path -LiteralPath .venv/Scripts/python.exe)) { uv venv --python 3.14 }
 uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 
+# 데모 실행
 .\.venv\Scripts\python.exe verify_tfidf.py
 .\.venv\Scripts\python.exe main.py --query "space satellite launch orbit" --topk 5
 .\.venv\Scripts\python.exe main.py --train-classifier
@@ -137,6 +143,15 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 
 [A4_1_mission.ipynb](A4_1_mission.ipynb)에 전처리·NumPy TF-IDF·검색·분류·실제 오분류 5건·Q1~Q5·별도 보너스를 모두 담았습니다. 구현과 불용어 목록이 파일 안에 있으며 저장소의 `src`·기존 지표·이미지 없이 실행합니다. 새 폴더에 이 파일 하나만 복사한 뒤 의존성과 최초 데이터 다운로드를 준비해 사용할 수 있습니다.
 
+**macOS / iMac (`zsh`)**
+
+```bash
+.venv/bin/python -m pip install -r requirements-notebook.txt
+.venv/bin/python -m jupyterlab A4_1_mission.ipynb
+```
+
+**Windows PowerShell**
+
 ```powershell
 uv pip install --python .venv/Scripts/python.exe -r requirements-notebook.txt
 .\.venv\Scripts\python.exe -m jupyterlab A4_1_mission.ipynb
@@ -147,6 +162,15 @@ VS Code에서는 노트북을 열고 `.venv`의 Python 커널을 선택한 뒤 *
 CLI는 `artifacts/index.pkl`에 인덱스를 저장합니다. 노트북은 독립 구현에서 생성한 `artifacts/notebook/search_index/`의 JSON·NPY를 사용하고 재로딩 시 읽기 전용 mmap을 적용합니다. 두 경로의 파일 형식은 서로 다르며 각 실행 경로에서 생성·재사용합니다.
 
 저장된 출력과 실행 기록의 일치를 검사하거나 새 커널 전체 실행을 재현합니다.
+
+**macOS / iMac (`zsh`)**
+
+```bash
+.venv/bin/python scripts/verify_notebook.py
+.venv/bin/python scripts/verify_notebook.py --execute
+```
+
+**Windows PowerShell**
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/verify_notebook.py
@@ -316,7 +340,15 @@ BERT나 다른 Dense 임베딩처럼 거의 모든 차원이 0이 아닌 벡터�
 
 ### 실행 방식 A: CLI
 
-상단의 PowerShell 명령은 가상환경 Python을 직접 지정합니다. `python`이라는 짧은 명령을 사용하려면 먼저 해당 가상환경을 활성화합니다. CMD의 활성화 명령은 `.venv\Scripts\activate.bat`입니다.
+상단의 실행 명령은 가상환경 Python을 직접 지정합니다. `python`이라는 짧은 명령을 사용하려면 먼저 해당 가상환경을 활성화합니다. (Windows CMD 활성화 명령은 `.venv\Scripts\activate.bat`입니다.)
+
+**macOS / iMac (`zsh`)**
+
+```bash
+source .venv/bin/activate
+```
+
+**Windows PowerShell**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -420,7 +452,16 @@ Classification Accuracy: 92.4802% | Macro-F1: 0.925329
 
 CLI 지표·시간은 `artifacts/*_metrics.json`과 명령별 로그, 독립 노트북 결과는 `artifacts/notebook_verification.json`에 각각 기록했습니다. 두 실행 경로의 재현 조건과 실행 시각을 구분해 확인합니다. 노트북 기본 검사는 저장된 셀 출력·실행 순서·내장 그림과 파일 SHA-256을 실행 보고서에 대조하며, `--execute`를 추가하면 새 커널에서 모든 셀을 다시 실행합니다.
 
-전체 회귀 검사 59개를 재현하는 PowerShell 명령은 다음과 같습니다. BLAS 스레드 수를 2로 맞춰 검증했습니다.
+전체 회귀 검사 59개를 재현하는 명령은 다음과 같습니다. BLAS 스레드 수를 2로 맞춰 검증했습니다.
+
+**macOS / iMac (`zsh`)**
+
+```bash
+OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 .venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python scripts/verify_notebook.py
+```
+
+**Windows PowerShell**
 
 ```powershell
 $env:OPENBLAS_NUM_THREADS = "2"
@@ -451,20 +492,15 @@ $env:OMP_NUM_THREADS = "2"
 
 백만 문서·어휘 5만 개의 dense float64 행렬은 원소만 약 400GB가 필요합니다. 희소 저장·역색인·후보 가지치기·캐시를 비교하고 인덱스 구축 비용과 질의 지연 p50/p95를 나눠 측정하는 방향입니다.
 
-### 데이터 출처와 공개 산출물
+### 데이터 출처
 
-헤더·푸터·인용 제거와 이메일·일반 전화번호 마스킹을 적용했고 사용 문서 3,787건에서 해당 자동 검사 패턴은 0건입니다. 이 결과는 지정한 패턴의 검사 결과이며 전체 식별정보 검수 완료를 뜻하지는 않습니다. 원문 캐시·검토 문맥·생성 인덱스는 Git과 소스 ZIP에서 제외합니다. [자동 검사 보고서](artifacts/privacy_audit.json), [sklearn 데이터셋 설명](https://scikit-learn.org/stable/datasets/real_world.html#the-20-newsgroups-text-dataset)
+헤더·푸터·인용 제거와 이메일·일반 전화번호 마스킹을 적용했고 사용 문서 3,787건에서 해당 자동 검사 패턴은 0건입니다. 이 결과는 지정한 패턴의 검사 결과이며 전체 식별정보 검수 완료를 뜻하지는 않습니다. 원문 캐시·검토 문맥·생성 인덱스는 Git에서 제외합니다. [자동 검사 보고서](artifacts/privacy_audit.json), [sklearn 데이터셋 설명](https://scikit-learn.org/stable/datasets/real_world.html#the-20-newsgroups-text-dataset)
 
 실제 sklearn 다운로드 파일과 일치하는 Figshare file ID `5975967`, 항목 `3829962` 버전 2에서 CC BY 4.0 표기를 확인했습니다. 출처 표기는 Nelson Liu, 2016, `scikit-learn 20newsgroups dataset 20news-bydate.tar.gz`, version 2, Figshare입니다. 네 카테고리 선택·메타데이터 제거·마스킹·빈 문서 제외·재분할·수치 변환의 변경 내용을 출처 보고서에 기록했습니다. [배포 기록 DOI](https://doi.org/10.6084/m9.figshare.3829962.v2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [출처와 이용 조건 보고서](docs/A4_1_data_sources.md)
 
 분류·보너스 JSON 생성기는 스키마 버전 2에서 수치·레이블·문서 ID·기여도 값을 저장합니다. 분류 설명은 `feature_id`로 연결하며 본문·스니펫·원본 기여 단어를 저장하지 않습니다. 공개 검색 출력 파일은 점수와 문서 ID로 구성했고 로컬 CLI·함수는 미션 규격대로 스니펫을 반환합니다. README의 오분류 표에는 검토한 비식별 발췌와 기여 단어를 사용했습니다.
 
-공개 산출물 검사와 패키지 생성은 다음 명령으로 재현합니다. `audit_data.py --check-public`은 공개 JSON·검색 로그·노트북 출력·실행 해시·ZIP을 검사하고, `package_project.py`는 지정한 소스·문서·검증 산출물로 ZIP을 생성합니다.
-
-```bash
-python audit_data.py --check-public
-python package_project.py
-```
+> **참고**: 이 저장소는 Git으로 직접 관리·실행하는 것을 기준으로 합니다. 별도의 배포용 ZIP 압축(`package_project.py`)이나 공개 산출물·해시 일괄 검사(`audit_data.py --check-public`)는 Git 없이 파일을 전달할 때만 선택적으로 사용합니다.
 
 작업 개요·단계별 계획·실행 체크표와 GitHub 전달 상태를 다음 문서에 연결했습니다. [개요와 아키텍처](docs/repo_readme/docs_01_system_architecture_and_plan.md), [상세 계획](IMPLEMENTATION_PLAN.md), [실행 체크표](docs/repo_readme/docs_03_verification_and_checklists.md), [진행 이력](docs/repo_readme/docs_04_development_log_timeline.md)
 
@@ -550,4 +586,4 @@ Inverted Index Max Absolute Error: 0.0000e+00
 Top-5 rank match: 100%
 Index build: 0.519165s
 Bonus measurements saved to /Users/mpeg46551/A4_1/artifacts/bonus_metrics.json
-```bash
+```
