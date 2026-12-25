@@ -136,8 +136,57 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 .\.venv\Scripts\python.exe main.py --train-classifier
 .\.venv\Scripts\python.exe main.py --bonus
 ```
+```bash
+((.venv) ) mpeg46551@c6r5s8 A4_1 % python verify_tfidf.py                                        
+=== NumPy TF-IDF vs Scikit-learn ===
+train: shape=[3029, 33297] max_error=2.3315e-15 mean_error=3.0568e-20
+test: shape=[758, 33297] max_error=8.3267e-16 mean_error=2.2134e-20
+queries: shape=[5, 33297] max_error=0.0000e+00 mean_error=0.0000e+00
+Vocabulary/TF/DF/IDF and Train/Test/query checks PASS; IDF error=0.0000e+00
 
-최초 데이터 다운로드에는 네트워크가 필요하며 이후에는 `artifacts/data_cache`를 재사용합니다. Train dense TF-IDF 행렬만 약 770 MiB이므로 실험 시 여유 메모리를 확보합니다. 검증된 환경·설정과 각 실행 방식은 아래에 설명합니다.
+((.venv) ) mpeg46551@c6r5s8 A4_1 % python main.py --query "space satellite launch orbit" --topk 5
+=== Search Results for 'space satellite launch orbit' (Top 5) ===
+[1] Score: 0.4737 | Doc #1934: COMMERCIAL SPACE NEWS/SPACE TECHNOLOGY INVESTOR NUMBER 22 This is number twenty-two in an irregular series on commercial space activities. The comment
+[2] Score: 0.3076 | Doc #2609: The Space Calendar is updated monthly and the latest copy is available at ames.arc.nasa.gov in the /pub/SPACE/FAQ. Please send any updates or correcti
+[3] Score: 0.2954 | Doc #755: Brian Yamauchi asks: [Regarding orbital billboards...] Well, I had been collecting data for next edition of the Commercial Space News/Space Technology
+[4] Score: 0.2932 | Doc #2145: I've just read Richard Langley's latest "Navstar GPS Constellation Status". It states that the latest satellite was placed in Orbit Plane Position C-3
+[5] Score: 0.2701 | Doc #1725: .. One thing to recall. Putting a satellite as high as possible is one thing. Coming back to not only that altitude, but matching the position of it i
+
+((.venv) ) mpeg46551@c6r5s8 A4_1 % python main.py --train-classifier
+Train=3029 Test=758 Vocabulary=33297
+Matplotlib is building the font cache; this may take a moment.
+Classification Accuracy: 92.4802% | Macro-F1: 0.925329
+Confusion matrix (actual rows, predicted columns):
+[[179   4   8   0]
+ [  4 177  10   1]
+ [  5   5 178   3]
+ [  1   8   8 167]]
+Saved artifacts/confusion_matrix.png and classifier_metrics.json
+
+((.venv) ) mpeg46551@c6r5s8 A4_1 % python main.py --bonus
+Train=3029 Test=758 Vocabulary=33297
+[TF variant] raw
+  Accuracy=0.924802, Macro-F1=0.925329
+[TF variant] log
+  Accuracy=0.924802, Macro-F1=0.925139
+[TF variant] double
+  Accuracy=0.919525, Macro-F1=0.919962
+BM25 Toy Max Absolute Error: 1.1102e-16
+Inverted Index Max Absolute Error: 0.0000e+00
+Top-5 rank match: 100%
+Index build: 0.522876s
+Bonus measurements saved to /Users/mpeg46551/A4_1/artifacts/bonus_metrics.json
+```
+최초 데이터 다운로드에는 네트워크가 필요하며 이후에는 `artifacts/data_cache`를 재사용합니다. Train dense TF-IDF 행렬만 약 770 MiB이므로 실험 시 여유 메모리를 확보합니다.
+
+| 데모 명령 | 하는 일 | 주요 결과 |
+| --- | --- | --- |
+| `verify_tfidf.py` | 직접 구현한 NumPy TF-IDF와 `scikit-learn` 결과 오차 비교 | `max_error=2.3315e-15`, `IDF error=0` (**PASS**) |
+| `main.py --query "space satellite launch orbit" --topk 5` | 입력한 질의와 코사인 유사도가 가장 높은 Train 문서 5건 검색 | 순위·유사도 점수·문서 ID·150자 스니펫 출력 |
+| `main.py --train-classifier` | Logistic Regression 4개 카테고리 분류기 학습·평가 | Accuracy `92.48%`, Macro-F1 `0.9253`, 혼동 행렬 PNG·지표 JSON 저장 |
+| `main.py --bonus` | 보너스 실험 3종(Raw/Log/Double TF, BM25, 역색인) 일괄 실행 | TF 변형별 정확도, BM25 토이 오차, 역색인 속도·동치성 출력 및 JSON 저장 |
+
+검증된 환경·설정과 각 실행 방식은 아래에 설명합니다.
 
 ### 실행 방식 C: 단일 Jupyter 노트북
 

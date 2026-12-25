@@ -537,7 +537,7 @@
     }
   ],
   "inverted_index": {
-    "build_seconds": 0.5290890668984503,
+    "build_seconds": 0.5228755071293563,
     "query_timing_scope": "score computation and Top-5 selection, excluding tokenization/vectorization",
     "timing_repeats": 3,
     "blas_threads": 2,
@@ -562,8 +562,8 @@
           2145,
           1725
         ],
-        "dense_query_ms": 26.20692807249725,
-        "inverted_query_ms": 0.36378507502377033
+        "dense_query_ms": 25.37975716404617,
+        "inverted_query_ms": 0.35737198777496815
       },
       {
         "query": "computer graphics rendering image",
@@ -583,8 +583,8 @@
           2515,
           884
         ],
-        "dense_query_ms": 26.12532116472721,
-        "inverted_query_ms": 0.3908181097358465
+        "dense_query_ms": 25.764718186110258,
+        "inverted_query_ms": 0.3266830462962389
       },
       {
         "query": "baseball pitcher season game",
@@ -604,8 +604,8 @@
           2398,
           621
         ],
-        "dense_query_ms": 26.419034926220775,
-        "inverted_query_ms": 0.41731283999979496
+        "dense_query_ms": 26.12007106654346,
+        "inverted_query_ms": 0.3215130418539047
       },
       {
         "query": "middle east peace politics",
@@ -625,8 +625,8 @@
           2698,
           171
         ],
-        "dense_query_ms": 25.403660023584962,
-        "inverted_query_ms": 0.25739497505128384
+        "dense_query_ms": 25.313558988273144,
+        "inverted_query_ms": 0.2546408213675022
       },
       {
         "query": "",
@@ -634,8 +634,8 @@
         "top5_rank_equal": true,
         "dense_top5": [],
         "inverted_top5": [],
-        "dense_query_ms": 24.771681055426598,
-        "inverted_query_ms": 0.044835032895207405
+        "dense_query_ms": 26.37132303789258,
+        "inverted_query_ms": 0.046347035095095634
       },
       {
         "query": "zzzzunseenquerytoken",
@@ -643,8 +643,8 @@
         "top5_rank_equal": true,
         "dense_top5": [],
         "inverted_top5": [],
-        "dense_query_ms": 26.040629018098116,
-        "inverted_query_ms": 0.04608999006450176
+        "dense_query_ms": 25.188166182488203,
+        "inverted_query_ms": 0.05253800190985203
       },
       {
         "query": "space space satellite",
@@ -664,8 +664,8 @@
           1934,
           123
         ],
-        "dense_query_ms": 24.984488962218165,
-        "inverted_query_ms": 0.4545289557427168
+        "dense_query_ms": 24.894288973882794,
+        "inverted_query_ms": 0.2762910444289446
       }
     ]
   },
