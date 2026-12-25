@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw, Search, AlertTriangle, ArrowDown, Database, Lock, Code2 } from 'lucide-react';
+import {
+  RotateCcw,
+  Search,
+  AlertTriangle,
+  ArrowDown,
+  ArrowRight,
+  Database,
+  Lock,
+  Code2,
+} from 'lucide-react';
 import {
   DEFAULT_ENGLISH_DOCS,
   DEFAULT_ENGLISH_QUERY,
@@ -15,6 +24,7 @@ import {
   buildStepCodeSpecs,
 } from '../utils/stepLibraryCode';
 import { buildVariableInspectors } from '../utils/stepVariableInspector';
+import type { NavigatePageFn } from '../data/navigationData';
 import { LiveCosineChart } from './LiveCosineChart';
 import { StepCodeAccordion } from './StepCodeAccordion';
 import { FormulaTooltip, MathFrac, MathParen } from './FormulaTooltip';
@@ -30,7 +40,131 @@ function formatSqSumTerms(values: number[]): { expr: string; sumSq: number } {
   };
 }
 
-export function PipelineSimulator() {
+type MatrixLayoutMode = 'horizontal' | 'vertical';
+type TermHeaderStyle = 'vertical' | 'angled';
+
+function CompactTermHeaderCell({
+  index,
+  term,
+  inQuery,
+  headerStyle,
+}: {
+  index: number;
+  term: string;
+  inQuery: boolean;
+  headerStyle: TermHeaderStyle;
+}) {
+  return (
+    <th
+      title={`${index}: ${term}`}
+      className="w-[56px] min-w-[56px] max-w-[56px] p-0 align-bottom border-l border-slate-800/50 bg-[#0D1424]"
+    >
+      {headerStyle === 'vertical' ? (
+        <div className="flex flex-col items-center justify-end gap-1.5 px-1 py-2">
+          <span className="text-[9px] font-normal text-slate-500 leading-none">{index}</span>
+          <span
+            className={`max-h-[78px] overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-none [writing-mode:vertical-rl] ${
+              inQuery ? 'text-sky-300 font-semibold' : 'text-slate-300 font-medium'
+            }`}
+          >
+            {term}
+          </span>
+        </div>
+      ) : (
+        <div className="relative mx-auto h-[88px] w-[56px]">
+          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-normal text-slate-500 leading-none">
+            {index}
+          </span>
+          <span
+            className={`absolute bottom-[18px] left-[22px] max-w-[92px] origin-bottom-left -rotate-45 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-none ${
+              inQuery ? 'text-sky-300 font-semibold' : 'text-slate-300 font-medium'
+            }`}
+          >
+            {term}
+          </span>
+        </div>
+      )}
+    </th>
+  );
+}
+
+function MatrixLayoutControls({
+  matrixLayout,
+  onChangeLayout,
+  headerStyle,
+  onChangeHeaderStyle,
+  horizontalLabel,
+  verticalLabel,
+}: {
+  matrixLayout: MatrixLayoutMode;
+  onChangeLayout: (next: MatrixLayoutMode) => void;
+  headerStyle: TermHeaderStyle;
+  onChangeHeaderStyle: (next: TermHeaderStyle) => void;
+  horizontalLabel: string;
+  verticalLabel: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800">
+        <button
+          type="button"
+          onClick={() => onChangeLayout('horizontal')}
+          className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            matrixLayout === 'horizontal'
+              ? 'bg-emerald-500/20 text-emerald-300'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {horizontalLabel}
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeLayout('vertical')}
+          className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            matrixLayout === 'vertical'
+              ? 'bg-slate-800 text-slate-100'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {verticalLabel}
+        </button>
+      </div>
+
+      {matrixLayout === 'horizontal' && (
+        <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800">
+          <button
+            type="button"
+            onClick={() => onChangeHeaderStyle('vertical')}
+            className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+              headerStyle === 'vertical'
+                ? 'bg-slate-800 text-slate-100'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            수직 헤더
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeHeaderStyle('angled')}
+            className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+              headerStyle === 'angled'
+                ? 'bg-slate-800 text-slate-100'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            45° 헤더
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PipelineSimulatorProps {
+  onNavigate?: NavigatePageFn;
+}
+
+export function PipelineSimulator({ onNavigate }: PipelineSimulatorProps) {
   const [mode, setMode] = useState<LanguageMode>('en');
   const [koreanStrategy, setKoreanStrategy] = useState<KoreanPipelineStrategy>('morpheme');
 
@@ -40,8 +174,13 @@ export function PipelineSimulator() {
   const [koDocs, setKoDocs] = useState<string[]>([...DEFAULT_KOREAN_DOCS]);
   const [koQuery, setKoQuery] = useState<string>(DEFAULT_KOREAN_QUERY);
 
+  const [matrixLayout, setMatrixLayout] = useState<MatrixLayoutMode>('horizontal');
+  const [headerStyle, setHeaderStyle] = useState<TermHeaderStyle>('vertical');
   const [onlyMatchedInStep2, setOnlyMatchedInStep2] = useState<boolean>(false);
-  const [step3ViewMode, setStep3ViewMode] = useState<'cards' | 'matrix'>('cards');
+  const [onlyMatchedInStep3, setOnlyMatchedInStep3] = useState<boolean>(false);
+  const [onlyMatchedInStep4, setOnlyMatchedInStep4] = useState<boolean>(false);
+  const [showAllInStep22, setShowAllInStep22] = useState<boolean>(false);
+  const [showAllInStep23, setShowAllInStep23] = useState<boolean>(false);
   const [hoveredDocId, setHoveredDocId] = useState<number | null>(null);
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [openCodeSteps, setOpenCodeSteps] = useState<Record<SimulatorStepKey, boolean>>({
@@ -123,11 +262,26 @@ export function PipelineSimulator() {
 
   const vocabSet = useMemo(() => new Set(sim.vocab), [sim.vocab]);
 
+  const matchedQueryTermCount = useMemo(
+    () => sim.termStats.filter((t) => t.inQuery).length,
+    [sim.termStats]
+  );
+
   const visibleTermStats = useMemo(() => {
     if (!onlyMatchedInStep2) return sim.termStats;
     const filtered = sim.termStats.filter((t) => t.inQuery);
     return filtered.length > 0 ? filtered : sim.termStats;
   }, [sim.termStats, onlyMatchedInStep2]);
+
+  const visibleStep3Terms = useMemo(
+    () => (onlyMatchedInStep3 ? sim.termStats.filter((t) => t.inQuery) : sim.termStats),
+    [sim.termStats, onlyMatchedInStep3]
+  );
+
+  const visibleStep4Terms = useMemo(
+    () => (onlyMatchedInStep4 ? sim.termStats.filter((t) => t.inQuery) : sim.termStats),
+    [sim.termStats, onlyMatchedInStep4]
+  );
 
   const step3NonZeroTotal = useMemo(
     () =>
@@ -160,10 +314,53 @@ export function PipelineSimulator() {
           fixedIdf: s.idf,
           rawTfidf: sim.queryRawTfidf[s.index] ?? 0,
           l2Weight: sim.queryL2Vector[s.index] ?? 0,
+          inQuery: true,
         }))
         .sort((a, b) => b.l2Weight - a.l2Weight),
     [sim.termStats, sim.queryRawTfidf, sim.queryL2Vector]
   );
+
+  const step22Rows = useMemo(() => {
+    if (!showAllInStep22) return queryActiveTerms;
+    return sim.termStats.map((s) => ({
+      term: s.term,
+      index: s.index,
+      queryTf: s.queryTf,
+      df: s.df,
+      fixedIdf: s.idf,
+      rawTfidf: sim.queryRawTfidf[s.index] ?? 0,
+      l2Weight: sim.queryL2Vector[s.index] ?? 0,
+      inQuery: s.inQuery,
+    }));
+  }, [showAllInStep22, queryActiveTerms, sim.termStats, sim.queryRawTfidf, sim.queryL2Vector]);
+
+  const step23Rows = useMemo(() => {
+    const source = showAllInStep23 ? sim.termStats : sim.termStats.filter((s) => s.inQuery);
+    return source.map((s) => {
+      const qWeight = sim.queryL2Vector[s.index] ?? 0;
+      const docContribs = sim.documents.map((doc) => {
+        const docWeight = doc.l2Vector[s.index] ?? 0;
+        return {
+          docId: doc.docId,
+          label: doc.label,
+          docWeight,
+          product: docWeight * qWeight,
+        };
+      });
+      return {
+        index: s.index,
+        term: s.term,
+        inQuery: s.inQuery,
+        qWeight,
+        docContribs,
+      };
+    });
+  }, [showAllInStep23, sim.termStats, sim.queryL2Vector, sim.documents]);
+
+  const topRankedPositiveDocId =
+    sim.rankedDocuments[0] && sim.rankedDocuments[0].cosineScore > 0
+      ? sim.rankedDocuments[0].docId
+      : null;
 
   const stepCodeSpecs = useMemo(
     () =>
@@ -193,18 +390,18 @@ export function PipelineSimulator() {
   );
 
   return (
-    <section id="simulator" className="border-b border-slate-800/80 py-16 lg:py-20">
-      <div className="mx-auto max-w-[1200px] px-6">
+    <section id="simulator" className="pt-5 pb-12 lg:pt-7 lg:pb-14">
+      <div className="mx-auto max-w-[1360px] px-6">
         {/* Section Header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <p className="text-xs font-medium text-emerald-400">
-              인터랙티브 2-Phase 실시간 연산 시뮬레이터
+            <p className="font-mono text-xs font-medium text-emerald-400">
+              04 / 08 · 체험 1 · 인터랙티브 2-Phase 실시간 연산 시뮬레이터
             </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl break-keep">
               Train 인덱싱 구축과 Query 실시간 검색 분리 실험
-            </h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-slate-400">
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400 break-keep sm:text-[15px]">
               실제 검색 시스템(<code className="font-mono text-slate-300">fit_transform</code> vs{' '}
               <code className="font-mono text-slate-300">transform</code>)과 동일하게, 1단계에서
               Train 문서 5건으로 어휘·IDF·문서 행렬을 고정 구축하고 2단계에서 Query를 실시간
@@ -212,14 +409,36 @@ export function PipelineSimulator() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-4 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400 transition-colors md:self-auto"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-            <span>Default (초기화)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onNavigate && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('node-graph', 'search')}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-3 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-sky-200 transition-colors cursor-pointer"
+                >
+                  <span>노드 그래프로 시각화</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('code-review', 'm2')}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-3 py-2 text-xs font-medium text-slate-200 hover:border-emerald-500/60 hover:text-emerald-200 transition-colors cursor-pointer"
+                >
+                  <Code2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>M2 TF-IDF 코드</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-[#111827] px-3.5 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+              <span>초기화</span>
+            </button>
+          </div>
         </div>
 
         {/* Global Simulator Toolbar: Language Switch + Phase Jump */}
@@ -355,11 +574,24 @@ export function PipelineSimulator() {
                 구축합니다.
               </p>
             </div>
-            <div className="shrink-0 text-left font-mono text-xs tabular-nums sm:text-right">
-              <div className="text-slate-400">인덱스 크기</div>
-              <div className="mt-0.5 text-sm font-semibold text-emerald-300">
-                D̂ shape ({activeDocs.length}, {sim.vocab.length})
+            <div className="flex flex-col items-start gap-2 shrink-0 sm:items-end">
+              <div className="text-left font-mono text-xs tabular-nums sm:text-right">
+                <div className="text-slate-400">인덱스 크기</div>
+                <div className="mt-0.5 text-sm font-semibold text-emerald-300">
+                  D̂ shape ({activeDocs.length}, {sim.vocab.length})
+                </div>
               </div>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('code-review', 'm2')}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                >
+                  <Code2 className="h-3 w-3" aria-hidden="true" />
+                  <span>M2 TF-IDF 실제 코드 보기</span>
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -886,7 +1118,7 @@ export function PipelineSimulator() {
 
             {/* Step 1-3: Train Raw TF-IDF Matrix (DTM) */}
             <div id="step-3" className="p-6">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
                 <div>
                   <div className="font-mono text-xs font-semibold text-emerald-400">
                     Step 1-3 · Train Raw TF-IDF Matrix (DTM)
@@ -894,78 +1126,266 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     문서별 Raw TF-IDF 행렬 (X[d, t] = tf × idf)
                   </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    각 문서의 단어 빈도(TF)에 1-2단계에서 학습한 Smooth IDF를 곱해 문서별 중요도 벡터를 생성합니다. 문서에 없는 단어 칸은 모두 <code className="font-mono text-slate-300">0</code>으로 채워지는 희소 행렬입니다.
-                    <span className="ml-1.5 font-mono text-[11px] text-slate-500 tabular-nums">
-                      Shape ({activeDocs.length}, {sim.vocab.length}) · 비영 {step3NonZeroTotal}/{activeDocs.length * sim.vocab.length}
-                    </span>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400 break-keep">
+                    Step 1-2의 TF 행렬에 Smooth IDF 열 벡터를 브로드캐스팅 곱해 전체 어휘 차원의 Raw TF-IDF 행렬을 계산합니다. 문서에 없는 단어 칸은 <code className="font-mono text-slate-300">0</code>으로 채워지는 희소 행렬입니다.
                   </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                    <span>
+                      {matrixLayout === 'horizontal'
+                        ? `NumPy 실제 shape: X (${activeDocs.length}×${sim.vocab.length}) · 열 폭 56px 압축`
+                        : `표시: Xᵀ (${sim.vocab.length}×${activeDocs.length}) · NumPy 실제 shape: (${activeDocs.length}, ${sim.vocab.length})`}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-700">·</span>
+                    <span className="text-emerald-300/90">raw = counts * idf</span>
+                    <span aria-hidden="true" className="text-slate-700">·</span>
+                    <span>
+                      비영 {step3NonZeroTotal}/{activeDocs.length * sim.vocab.length}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800 self-start md:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setStep3ViewMode('cards')}
-                    className={`whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                      step3ViewMode === 'cards'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    비영 단어 카드 (기본)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep3ViewMode('matrix')}
-                    className={`whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                      step3ViewMode === 'matrix'
-                        ? 'bg-slate-800 text-slate-100'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    전체 행렬 표 ({activeDocs.length}×{sim.vocab.length})
-                  </button>
+                <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto shrink-0">
+                  <MatrixLayoutControls
+                    matrixLayout={matrixLayout}
+                    onChangeLayout={setMatrixLayout}
+                    headerStyle={headerStyle}
+                    onChangeHeaderStyle={setHeaderStyle}
+                    horizontalLabel={`가로 (${activeDocs.length}×${sim.vocab.length})`}
+                    verticalLabel={`세로 (${sim.vocab.length}×${activeDocs.length})`}
+                  />
+
+                  <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMatchedInStep3(false)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        !onlyMatchedInStep3
+                          ? 'bg-slate-800 text-slate-100'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      전체 어휘 ({sim.termStats.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMatchedInStep3(true)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        onlyMatchedInStep3
+                          ? 'bg-sky-500/20 text-sky-300'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Query 관련 ({matchedQueryTermCount})
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {step3ViewMode === 'cards' ? (
-                <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  {sim.documents.map((doc) => {
-                    const nonZeroTerms = sim.termStats
-                      .map((stat) => ({
-                        term: stat.term,
-                        tf: stat.docTfs[doc.docId - 1] ?? 0,
-                        idf: stat.idf,
-                        val: doc.rawTfidf[stat.index] ?? 0,
-                      }))
-                      .filter((x) => x.val > 0)
-                      .sort((a, b) => b.val - a.val);
-
-                    const isZero = doc.rawNorm === 0;
-                    const rawSq = formatSqSumTerms(nonZeroTerms.map((t) => t.val));
-
-                    return (
-                      <div
-                        key={`train-raw-${doc.docId}`}
-                        className={`rounded-lg border border-slate-800 bg-[#090E1A] p-3.5 ${
-                          doc.docId === 5 ? 'lg:col-span-2' : ''
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-semibold text-emerald-400">
-                            {doc.label} (d{doc.docId})
-                          </span>
-                          <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
-                            <span className="text-slate-400">
-                              비영{' '}
-                              <span className="text-slate-200">{nonZeroTerms.length}</span> /{' '}
-                              {sim.vocab.length}
-                            </span>
-                            <span aria-hidden="true" className="text-slate-700">
-                              ·
-                            </span>
-                            <span className="text-slate-400">
-                              ||d||₂ ={' '}
+              {matrixLayout === 'horizontal' ? (
+                <div className="mt-4 overflow-x-auto rounded-lg border border-slate-800">
+                  {visibleStep3Terms.length === 0 ? (
+                    <div className="bg-[#090E1A] px-4 py-6 text-center font-mono text-xs text-slate-500">
+                      현재 Query와 매칭된 어휘가 없습니다. 상단에서 [전체 어휘]를 선택하면 전체{' '}
+                      {sim.vocab.length}차원을 확인할 수 있습니다.
+                    </div>
+                  ) : (
+                    <table className="w-max min-w-full border-collapse text-right font-mono text-[11px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-800 bg-[#0D1424] text-slate-400">
+                          <th className="sticky left-0 z-20 w-[64px] min-w-[64px] bg-[#0D1424] px-3 py-2 text-left align-bottom font-semibold text-slate-200 border-r border-slate-800">
+                            문서
+                          </th>
+                          {visibleStep3Terms.map((stat) => (
+                            <CompactTermHeaderCell
+                              key={`s3h-th-${stat.term}`}
+                              index={stat.index}
+                              term={stat.term}
+                              inQuery={stat.inQuery}
+                              headerStyle={headerStyle}
+                            />
+                          ))}
+                          {headerStyle === 'angled' && (
+                            <th aria-hidden="true" className="w-8 min-w-8 bg-[#0D1424]" />
+                          )}
+                          <th className="sticky right-0 z-20 w-[86px] min-w-[86px] bg-[#0D1424] px-3 py-2 text-right align-bottom font-semibold text-emerald-300 border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)]">
+                            ||d||₂
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {sim.documents.map((doc) => {
+                          const isZero = doc.rawNorm === 0;
+                          const rawSq = formatSqSumTerms(doc.rawTfidf);
+                          return (
+                            <tr
+                              key={`s3h-row-${doc.docId}`}
+                              className="bg-[#090E1A] hover:bg-slate-900/50"
+                            >
+                              <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-semibold text-emerald-300 border-r border-slate-800 whitespace-nowrap">
+                                {doc.label}
+                              </td>
+                              {visibleStep3Terms.map((stat) => {
+                                const val = doc.rawTfidf[stat.index] ?? 0;
+                                const tf = stat.docTfs[doc.docId - 1] ?? 0;
+                                const intensity = val > 0 ? Math.max(0.1, val / maxRawTfidf) : 0;
+                                return (
+                                  <td
+                                    key={`s3h-${doc.docId}-${stat.index}`}
+                                    className="w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40"
+                                    style={
+                                      val > 0
+                                        ? {
+                                            backgroundColor: `rgba(16, 185, 129, ${(intensity * 0.22).toFixed(3)})`,
+                                          }
+                                        : undefined
+                                    }
+                                  >
+                                    {val > 0 ? (
+                                      <FormulaTooltip
+                                        label={`Raw TF-IDF (${doc.label}, ${stat.term})`}
+                                        formula={
+                                          <span>
+                                            X[{doc.label}, {stat.term}] = tf × idf = {tf} ×{' '}
+                                            {stat.idf.toFixed(4)}
+                                          </span>
+                                        }
+                                        result={`= ${val.toFixed(4)}`}
+                                        accent="emerald"
+                                        className="font-semibold text-emerald-200"
+                                      >
+                                        {val.toFixed(4)}
+                                      </FormulaTooltip>
+                                    ) : (
+                                      <span className="text-slate-700">0</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                              {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                              <td
+                                className={`sticky right-0 z-10 bg-[#0D1424] px-3 py-2 font-semibold whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)] ${
+                                  isZero ? 'text-rose-400' : 'text-emerald-300'
+                                }`}
+                              >
+                                <FormulaTooltip
+                                  label={`${doc.label} L2 노름 계산식`}
+                                  formula={
+                                    <span>
+                                      ||d{doc.docId}||₂ = √({rawSq.expr})
+                                    </span>
+                                  }
+                                  steps={`= √(${rawSq.sumSq.toFixed(4)})`}
+                                  result={`= ${doc.rawNorm.toFixed(4)}`}
+                                  accent="emerald"
+                                >
+                                  {doc.rawNorm.toFixed(4)}
+                                </FormulaTooltip>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 max-h-[340px] overflow-auto rounded-lg border border-slate-800">
+                  <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
+                    <thead className="sticky top-0 z-10 bg-[#0D1424] text-slate-400">
+                      <tr className="border-b border-slate-800">
+                        <th className="px-3 py-2.5 font-medium">Idx</th>
+                        <th className="px-3 py-2.5 font-medium">Term</th>
+                        {sim.documents.map((doc) => (
+                          <th
+                            key={`s3-th-${doc.docId}`}
+                            className="px-2.5 py-2.5 text-right font-medium text-emerald-300/90"
+                          >
+                            {doc.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {visibleStep3Terms.length === 0 ? (
+                        <tr className="bg-[#090E1A]">
+                          <td
+                            colSpan={2 + sim.documents.length}
+                            className="px-4 py-6 text-center text-xs text-slate-500"
+                          >
+                            현재 Query와 매칭된 어휘가 없습니다. 상단에서 [전체 어휘]를 선택하면 전체{' '}
+                            {sim.vocab.length}차원을 확인할 수 있습니다.
+                          </td>
+                        </tr>
+                      ) : (
+                        visibleStep3Terms.map((stat) => (
+                          <tr
+                            key={`s3-row-${stat.term}`}
+                            className="bg-[#090E1A] text-slate-300 hover:bg-slate-900/60"
+                          >
+                            <td className="px-3 py-2 text-slate-500">{stat.index}</td>
+                            <td
+                              className={`px-3 py-2 font-semibold ${
+                                stat.inQuery ? 'text-sky-300' : 'text-slate-200'
+                              }`}
+                            >
+                              {stat.term}
+                            </td>
+                            {sim.documents.map((doc, di) => {
+                              const val = doc.rawTfidf[stat.index] ?? 0;
+                              const tf = stat.docTfs[di] ?? 0;
+                              const intensity = val > 0 ? Math.max(0.1, val / maxRawTfidf) : 0;
+                              return (
+                                <td
+                                  key={`s3-${stat.term}-d${doc.docId}`}
+                                  className="px-2.5 py-2 text-right"
+                                  style={
+                                    val > 0
+                                      ? {
+                                          backgroundColor: `rgba(16, 185, 129, ${(intensity * 0.16).toFixed(3)})`,
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {val > 0 ? (
+                                    <FormulaTooltip
+                                      label={`Raw TF-IDF (${doc.label}, ${stat.term})`}
+                                      formula={
+                                        <span>
+                                          X[{doc.label}, {stat.term}] = tf × idf = {tf} ×{' '}
+                                          {stat.idf.toFixed(4)}
+                                        </span>
+                                      }
+                                      result={`= ${val.toFixed(4)}`}
+                                      accent="emerald"
+                                      className="font-semibold text-emerald-200"
+                                    >
+                                      {val.toFixed(4)}
+                                    </FormulaTooltip>
+                                  ) : (
+                                    <span className="text-slate-700">0</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    <tfoot className="sticky bottom-0 z-10 bg-[#0D1424] text-slate-200 shadow-[0_-1px_0_0_rgba(51,65,85,0.8)]">
+                      <tr>
+                        <td colSpan={2} className="px-3 py-2.5 font-semibold text-emerald-300">
+                          L2 노름 ||d||₂ = √Σ(x²)
+                        </td>
+                        {sim.documents.map((doc) => {
+                          const isZero = doc.rawNorm === 0;
+                          const rawSq = formatSqSumTerms(doc.rawTfidf);
+                          return (
+                            <td
+                              key={`s3-norm-${doc.docId}`}
+                              className={`px-2.5 py-2.5 text-right font-semibold ${
+                                isZero ? 'text-rose-400' : 'text-emerald-300'
+                              }`}
+                            >
                               <FormulaTooltip
                                 label={`${doc.label} L2 노름 계산식`}
                                 formula={
@@ -976,115 +1396,14 @@ export function PipelineSimulator() {
                                 steps={`= √(${rawSq.sumSq.toFixed(4)})`}
                                 result={`= ${doc.rawNorm.toFixed(4)}`}
                                 accent="emerald"
-                                className={
-                                  isZero
-                                    ? 'font-semibold text-rose-400'
-                                    : 'font-semibold text-emerald-300'
-                                }
                               >
                                 {doc.rawNorm.toFixed(4)}
                               </FormulaTooltip>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {nonZeroTerms.length === 0 ? (
-                            <span className="font-mono text-xs text-rose-300/90">
-                              유효 토큰 없음 — 모든 원소 0 (영벡터)
-                            </span>
-                          ) : (
-                            nonZeroTerms.map((item) => (
-                              <span
-                                key={`tr-raw-${doc.docId}-${item.term}`}
-                                className="rounded bg-[#111827] px-2 py-0.5 font-mono text-[11px] text-slate-300 ring-1 ring-inset ring-slate-800 tabular-nums"
-                              >
-                                <span className="text-slate-200">{item.term}:</span>{' '}
-                                <FormulaTooltip
-                                  label={`Raw TF-IDF (${doc.label}, ${item.term})`}
-                                  formula={
-                                    <span>
-                                      X[{doc.label}, {item.term}] = tf × idf = {item.tf} ×{' '}
-                                      {item.idf.toFixed(4)}
-                                    </span>
-                                  }
-                                  result={`= ${item.val.toFixed(4)}`}
-                                  accent="emerald"
-                                  className="text-emerald-300"
-                                >
-                                  {item.val.toFixed(4)}
-                                </FormulaTooltip>
-                              </span>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="mt-4 overflow-x-auto rounded-lg border border-slate-800">
-                  <table className="w-full border-collapse text-right font-mono text-xs tabular-nums">
-                    <thead className="bg-[#0D1424] text-slate-400">
-                      <tr className="border-b border-slate-800">
-                        <th className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2.5 text-left font-semibold text-slate-200">
-                          Train 문서
-                        </th>
-                        {sim.termStats.map((col) => (
-                          <th
-                            key={`dtm-tr-h-${col.term}`}
-                            className="whitespace-nowrap px-2.5 py-2.5 font-medium text-slate-400"
-                          >
-                            {col.term}
-                          </th>
-                        ))}
+                            </td>
+                          );
+                        })}
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {sim.documents.map((doc) => (
-                        <tr key={`dtm-tr-row-${doc.docId}`} className="bg-[#090E1A]">
-                          <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-semibold text-emerald-300">
-                            {doc.label}
-                          </td>
-                          {sim.termStats.map((col) => {
-                            const val = doc.rawTfidf[col.index] ?? 0;
-                            const tf = col.docTfs[doc.docId - 1] ?? 0;
-                            const intensity = val > 0 ? Math.max(0.12, val / maxRawTfidf) : 0;
-                            return (
-                              <td
-                                key={`dtm-tr-${doc.docId}-${col.index}`}
-                                className="px-2.5 py-2"
-                                style={
-                                  val > 0
-                                    ? {
-                                        backgroundColor: `rgba(16, 185, 129, ${(intensity * 0.28).toFixed(3)})`,
-                                      }
-                                    : undefined
-                                }
-                              >
-                                <FormulaTooltip
-                                  label={`Raw TF-IDF (${doc.label}, ${col.term})`}
-                                  formula={
-                                    <span>
-                                      X[{doc.label}, {col.term}] = {tf} × {col.idf.toFixed(4)}
-                                    </span>
-                                  }
-                                  result={`= ${val.toFixed(4)}`}
-                                  accent="emerald"
-                                  className={
-                                    val > 0
-                                      ? 'text-emerald-200 font-medium'
-                                      : 'text-slate-700 no-underline'
-                                  }
-                                >
-                                  {val > 0 ? val.toFixed(3) : '0'}
-                                </FormulaTooltip>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
+                    </tfoot>
                   </table>
                 </div>
               )}
@@ -1102,130 +1421,327 @@ export function PipelineSimulator() {
 
             {/* Step 1-4: Train L2 Normalization -> Index Matrix D̂ */}
             <div id="step-4" className="p-6">
-              <div>
-                <div className="font-mono text-xs font-semibold text-emerald-400">
-                  Step 1-4 · Train L2 Normalization (Index Matrix D̂)
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+                <div>
+                  <div className="font-mono text-xs font-semibold text-emerald-400">
+                    Step 1-4 · Train L2 Normalization (Index Matrix D̂)
+                  </div>
+                  <h4 className="mt-1 text-base font-semibold text-slate-50">
+                    문서별 L2 정규화 단위 벡터 구축 (||d̂||₂ = 1.0000)
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400 break-keep">
+                    Step 1-3의 각 문서 행을 자신의 L2 노름(<code className="font-mono text-slate-300">||d||₂</code>)으로 나누어 길이 <code className="font-mono text-emerald-300">1.0000</code>의 단위 벡터 행렬 <code className="font-mono text-emerald-300">D̂</code>를 만듭니다. 영벡터(<code className="font-mono text-slate-300">||d||₂=0</code>)는 0으로 나누지 않고 그대로 유지합니다.
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                    <span>
+                      {matrixLayout === 'horizontal'
+                        ? `NumPy 실제 shape: D̂ (${activeDocs.length}×${sim.vocab.length}) · 열 폭 56px 압축`
+                        : `표시: D̂ᵀ (${sim.vocab.length}×${activeDocs.length}) · NumPy 실제 shape: (${activeDocs.length}, ${sim.vocab.length})`}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-700">·</span>
+                    <span className="text-emerald-300/90">D_hat = raw / norms[:, None]</span>
+                  </div>
                 </div>
-                <h4 className="mt-1 text-base font-semibold text-slate-50">
-                  문서별 L2 정규화 단위 벡터 구축 (||d̂||₂ = 1.0000)
-                </h4>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  긴 문서가 단어 수가 많다는 이유만으로 높은 점수를 받지 않도록 각 문서 벡터를 자신의 크기(<code className="font-mono text-slate-300">||d||₂</code>)로 나눠 길이를 <code className="font-mono text-emerald-300">1.0</code>으로 맞춥니다. 이렇게 저장한 행렬 <code className="font-mono text-emerald-300">D̂</code>는 검색 시 매번 재계산하지 않고 내적에 바로 재사용합니다.
-                </p>
-              </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {sim.documents.map((doc) => {
-                  const nonZeroTerms = sim.termStats
-                    .map((stat) => ({
-                      term: stat.term,
-                      rawVal: doc.rawTfidf[stat.index] ?? 0,
-                      val: doc.l2Vector[stat.index] ?? 0,
-                    }))
-                    .filter((x) => x.val > 0)
-                    .sort((a, b) => b.val - a.val);
+                <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto shrink-0">
+                  <MatrixLayoutControls
+                    matrixLayout={matrixLayout}
+                    onChangeLayout={setMatrixLayout}
+                    headerStyle={headerStyle}
+                    onChangeHeaderStyle={setHeaderStyle}
+                    horizontalLabel={`가로 (${activeDocs.length}×${sim.vocab.length})`}
+                    verticalLabel={`세로 (${sim.vocab.length}×${activeDocs.length})`}
+                  />
 
-                  const isZero = doc.rawNorm === 0;
-                  const rawSq = formatSqSumTerms(nonZeroTerms.map((t) => t.rawVal));
-                  const l2Sq = formatSqSumTerms(nonZeroTerms.map((t) => t.val));
-
-                  return (
-                    <div
-                      key={`train-l2-${doc.docId}`}
-                      className={`rounded-lg border border-slate-800 bg-[#090E1A] p-3.5 ${
-                        doc.docId === 5 ? 'lg:col-span-2' : ''
+                  <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMatchedInStep4(false)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        !onlyMatchedInStep4
+                          ? 'bg-slate-800 text-slate-100'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-semibold text-emerald-400">
-                          {doc.label} (d̂{doc.docId})
-                        </span>
-                        <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
-                          <span className="text-slate-400">
-                            ||d||₂ ={' '}
-                            <FormulaTooltip
-                              label={`${doc.label} 정규화 전 크기 ||d||₂`}
-                              formula={
-                                <span>
-                                  ||d{doc.docId}||₂ = √({rawSq.expr})
-                                </span>
-                              }
-                              steps={`= √(${rawSq.sumSq.toFixed(4)})`}
-                              result={`= ${doc.rawNorm.toFixed(4)}`}
-                              accent="emerald"
-                              className="text-slate-200"
-                            >
-                              {doc.rawNorm.toFixed(4)}
-                            </FormulaTooltip>
-                          </span>
-                          <span aria-hidden="true" className="text-slate-600">→</span>
-                          <span
-                            className={
-                              isZero
-                                ? 'font-semibold text-rose-400'
-                                : 'font-semibold text-emerald-400'
-                            }
-                          >
-                            ||d̂||₂ ={' '}
-                            <FormulaTooltip
-                              label={`${doc.label} 단위 벡터 검증 ||d̂||₂`}
-                              formula={
-                                isZero ? (
-                                  <span>영벡터(||d||₂ = 0) → 나눗셈 생략</span>
-                                ) : (
-                                  <span>
-                                    ||d̂{doc.docId}||₂ = √({l2Sq.expr})
-                                  </span>
-                                )
-                              }
-                              steps={isZero ? undefined : `= √(${l2Sq.sumSq.toFixed(4)})`}
-                              result={`= ${doc.normalizedNorm.toFixed(4)}`}
-                              accent="emerald"
-                            >
-                              {doc.normalizedNorm.toFixed(4)}
-                            </FormulaTooltip>
-                            {isZero ? ' (영벡터)' : ' (Unit)'}
-                          </span>
-                        </div>
-                      </div>
+                      전체 어휘 ({sim.termStats.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMatchedInStep4(true)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        onlyMatchedInStep4
+                          ? 'bg-sky-500/20 text-sky-300'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Query 관련 ({matchedQueryTermCount})
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
-                        {nonZeroTerms.length === 0 ? (
-                          <span className="font-mono text-xs text-rose-300/90">
-                            유효 토큰 없음 — 영벡터 유지
-                          </span>
-                        ) : (
-                          nonZeroTerms.map((item) => (
-                            <span
-                              key={`tr-l2-${doc.docId}-${item.term}`}
-                              className="rounded bg-[#111827] px-2 py-0.5 font-mono text-[11px] text-slate-300 ring-1 ring-inset ring-slate-800 tabular-nums"
+              {matrixLayout === 'horizontal' ? (
+                <div className="mt-4 overflow-x-auto rounded-lg border border-slate-800">
+                  {visibleStep4Terms.length === 0 ? (
+                    <div className="bg-[#090E1A] px-4 py-6 text-center font-mono text-xs text-slate-500">
+                      현재 Query와 매칭된 어휘가 없습니다. 상단에서 [전체 어휘]를 선택하면 전체{' '}
+                      {sim.vocab.length}차원을 확인할 수 있습니다.
+                    </div>
+                  ) : (
+                    <table className="w-max min-w-full border-collapse text-right font-mono text-[11px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-800 bg-[#0D1424] text-slate-400">
+                          <th className="sticky left-0 z-20 w-[64px] min-w-[64px] bg-[#0D1424] px-3 py-2 text-left align-bottom font-semibold text-slate-200 border-r border-slate-800">
+                            문서
+                          </th>
+                          {visibleStep4Terms.map((stat) => (
+                            <CompactTermHeaderCell
+                              key={`s4h-th-${stat.term}`}
+                              index={stat.index}
+                              term={stat.term}
+                              inQuery={stat.inQuery}
+                              headerStyle={headerStyle}
+                            />
+                          ))}
+                          {headerStyle === 'angled' && (
+                            <th aria-hidden="true" className="w-8 min-w-8 bg-[#0D1424]" />
+                          )}
+                          <th className="sticky right-0 z-20 w-[124px] min-w-[124px] bg-[#0D1424] px-3 py-2 text-right align-bottom font-semibold text-emerald-300 border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)] whitespace-nowrap">
+                            ||d||₂ → ||d̂||₂
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {sim.documents.map((doc) => {
+                          const isZero = doc.rawNorm === 0;
+                          const l2Sq = formatSqSumTerms(doc.l2Vector);
+                          return (
+                            <tr
+                              key={`s4h-row-${doc.docId}`}
+                              className="bg-[#090E1A] hover:bg-slate-900/50"
                             >
-                              {item.term}:{' '}
-                              <FormulaTooltip
-                                label={`L2 정규화 (${doc.label}, ${item.term})`}
-                                formula={
-                                  <span className="inline-flex items-center gap-1">
-                                    <span>d̂{doc.docId}[{item.term}] =</span>
-                                    <MathFrac
-                                      num={item.rawVal.toFixed(4)}
-                                      den={doc.rawNorm.toFixed(4)}
-                                    />
+                              <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-semibold text-emerald-300 border-r border-slate-800 whitespace-nowrap">
+                                {doc.label}
+                              </td>
+                              {visibleStep4Terms.map((stat) => {
+                                const rawVal = doc.rawTfidf[stat.index] ?? 0;
+                                const val = doc.l2Vector[stat.index] ?? 0;
+                                return (
+                                  <td
+                                    key={`s4h-${doc.docId}-${stat.index}`}
+                                    className="w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40"
+                                    style={
+                                      val > 0
+                                        ? {
+                                            backgroundColor: `rgba(16, 185, 129, ${(Math.max(0.08, val) * 0.24).toFixed(3)})`,
+                                          }
+                                        : undefined
+                                    }
+                                  >
+                                    {val > 0 ? (
+                                      <FormulaTooltip
+                                        label={`L2 정규화 (${doc.label}, ${stat.term})`}
+                                        formula={
+                                          <span className="inline-flex items-center gap-1">
+                                            <span>d̂{doc.docId}[{stat.term}] =</span>
+                                            <MathFrac
+                                              num={rawVal.toFixed(4)}
+                                              den={doc.rawNorm.toFixed(4)}
+                                            />
+                                          </span>
+                                        }
+                                        steps={`= raw(${rawVal.toFixed(4)}) ÷ ||d${doc.docId}||₂(${doc.rawNorm.toFixed(4)})`}
+                                        result={`= ${val.toFixed(4)}`}
+                                        accent="emerald"
+                                        className="font-semibold text-emerald-200"
+                                      >
+                                        {val.toFixed(4)}
+                                      </FormulaTooltip>
+                                    ) : (
+                                      <span className="text-slate-700">0</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                              {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                              <td className="sticky right-0 z-10 bg-[#0D1424] px-3 py-2 text-right whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)]">
+                                <FormulaTooltip
+                                  label={`${doc.label} 단위 벡터 검증 ||d̂||₂`}
+                                  formula={
+                                    isZero ? (
+                                      <span>영벡터(||d||₂ = 0) → 나눗셈 생략</span>
+                                    ) : (
+                                      <span>
+                                        ||d̂{doc.docId}||₂ = √({l2Sq.expr})
+                                      </span>
+                                    )
+                                  }
+                                  steps={
+                                    isZero
+                                      ? undefined
+                                      : `||d||₂ = ${doc.rawNorm.toFixed(4)} → √(${l2Sq.sumSq.toFixed(4)})`
+                                  }
+                                  result={`= ${doc.normalizedNorm.toFixed(4)}`}
+                                  accent="emerald"
+                                >
+                                  <span className="text-slate-400">{doc.rawNorm.toFixed(2)}</span>
+                                  <span className="mx-1 text-slate-600">→</span>
+                                  <span
+                                    className={
+                                      isZero
+                                        ? 'font-semibold text-rose-400'
+                                        : 'font-semibold text-emerald-300'
+                                    }
+                                  >
+                                    {doc.normalizedNorm.toFixed(4)}
                                   </span>
+                                </FormulaTooltip>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 max-h-[340px] overflow-auto rounded-lg border border-slate-800">
+                  <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
+                    <thead className="sticky top-0 z-10 bg-[#0D1424] text-slate-400">
+                      <tr className="border-b border-slate-800">
+                        <th className="px-3 py-2.5 font-medium">Idx</th>
+                        <th className="px-3 py-2.5 font-medium">Term</th>
+                        {sim.documents.map((doc) => (
+                          <th
+                            key={`s4-th-${doc.docId}`}
+                            className="px-2.5 py-2.5 text-right font-medium text-emerald-300/90"
+                          >
+                            {doc.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {visibleStep4Terms.length === 0 ? (
+                        <tr className="bg-[#090E1A]">
+                          <td
+                            colSpan={2 + sim.documents.length}
+                            className="px-4 py-6 text-center text-xs text-slate-500"
+                          >
+                            현재 Query와 매칭된 어휘가 없습니다. 상단에서 [전체 어휘]를 선택하면 전체{' '}
+                            {sim.vocab.length}차원을 확인할 수 있습니다.
+                          </td>
+                        </tr>
+                      ) : (
+                        visibleStep4Terms.map((stat) => (
+                          <tr
+                            key={`s4-row-${stat.term}`}
+                            className="bg-[#090E1A] text-slate-300 hover:bg-slate-900/60"
+                          >
+                            <td className="px-3 py-2 text-slate-500">{stat.index}</td>
+                            <td
+                              className={`px-3 py-2 font-semibold ${
+                                stat.inQuery ? 'text-sky-300' : 'text-slate-200'
+                              }`}
+                            >
+                              {stat.term}
+                            </td>
+                            {sim.documents.map((doc) => {
+                              const rawVal = doc.rawTfidf[stat.index] ?? 0;
+                              const val = doc.l2Vector[stat.index] ?? 0;
+                              return (
+                                <td
+                                  key={`s4-${stat.term}-d${doc.docId}`}
+                                  className="px-2.5 py-2 text-right"
+                                  style={
+                                    val > 0
+                                      ? {
+                                          backgroundColor: `rgba(16, 185, 129, ${(Math.max(0.08, val) * 0.22).toFixed(3)})`,
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {val > 0 ? (
+                                    <FormulaTooltip
+                                      label={`L2 정규화 (${doc.label}, ${stat.term})`}
+                                      formula={
+                                        <span className="inline-flex items-center gap-1">
+                                          <span>d̂{doc.docId}[{stat.term}] =</span>
+                                          <MathFrac
+                                            num={rawVal.toFixed(4)}
+                                            den={doc.rawNorm.toFixed(4)}
+                                          />
+                                        </span>
+                                      }
+                                      steps={`= raw(${rawVal.toFixed(4)}) ÷ ||d${doc.docId}||₂(${doc.rawNorm.toFixed(4)})`}
+                                      result={`= ${val.toFixed(4)}`}
+                                      accent="emerald"
+                                      className="font-semibold text-emerald-200"
+                                    >
+                                      {val.toFixed(4)}
+                                    </FormulaTooltip>
+                                  ) : (
+                                    <span className="text-slate-700">0</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    <tfoot className="sticky bottom-0 z-10 bg-[#0D1424] text-slate-200 shadow-[0_-1px_0_0_rgba(51,65,85,0.8)]">
+                      <tr>
+                        <td colSpan={2} className="px-3 py-2.5 font-semibold text-emerald-300">
+                          ||d||₂ → ||d̂||₂
+                        </td>
+                        {sim.documents.map((doc) => {
+                          const isZero = doc.rawNorm === 0;
+                          const l2Sq = formatSqSumTerms(doc.l2Vector);
+                          return (
+                            <td
+                              key={`s4-norm-${doc.docId}`}
+                              className="px-2.5 py-2.5 text-right whitespace-nowrap"
+                            >
+                              <FormulaTooltip
+                                label={`${doc.label} 단위 벡터 검증 ||d̂||₂`}
+                                formula={
+                                  isZero ? (
+                                    <span>영벡터(||d||₂ = 0) → 나눗셈 생략</span>
+                                  ) : (
+                                    <span>
+                                      ||d̂{doc.docId}||₂ = √({l2Sq.expr})
+                                    </span>
+                                  )
                                 }
-                                steps={`= raw(${item.rawVal.toFixed(4)}) ÷ ||d${doc.docId}||₂(${doc.rawNorm.toFixed(4)})`}
-                                result={`= ${item.val.toFixed(4)}`}
+                                steps={
+                                  isZero
+                                    ? undefined
+                                    : `||d||₂ = ${doc.rawNorm.toFixed(4)} → √(${l2Sq.sumSq.toFixed(4)})`
+                                }
+                                result={`= ${doc.normalizedNorm.toFixed(4)}`}
                                 accent="emerald"
                               >
-                                {item.val.toFixed(4)}
+                                <span className="text-slate-400">{doc.rawNorm.toFixed(2)}</span>
+                                <span className="mx-1 text-slate-600">→</span>
+                                <span
+                                  className={
+                                    isZero
+                                      ? 'font-semibold text-rose-400'
+                                      : 'font-semibold text-emerald-300'
+                                  }
+                                >
+                                  {doc.normalizedNorm.toFixed(4)}
+                                </span>
                               </FormulaTooltip>
-                            </span>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
 
               <StepCodeAccordion
                 stepId="step1-4"
@@ -1284,17 +1800,39 @@ export function PipelineSimulator() {
                 계산합니다.
               </p>
             </div>
-            <div className="shrink-0 text-left font-mono text-xs tabular-nums sm:text-right">
-              <div className="text-slate-400">Query 벡터 상태</div>
-              <div
-                className={`mt-0.5 text-sm font-semibold ${
-                  sim.isQueryZeroVector ? 'text-rose-400' : 'text-sky-300'
-                }`}
-              >
-                {sim.isQueryZeroVector
-                  ? '||q̂||₂ = 0.0000 (영벡터)'
-                  : `||q̂||₂ = ${sim.queryNormalizedNorm.toFixed(4)} (매칭 ${queryActiveTerms.length}차원)`}
+            <div className="flex flex-col items-start gap-2 shrink-0 sm:items-end">
+              <div className="text-left font-mono text-xs tabular-nums sm:text-right">
+                <div className="text-slate-400">Query 벡터 상태</div>
+                <div
+                  className={`mt-0.5 text-sm font-semibold ${
+                    sim.isQueryZeroVector ? 'text-rose-400' : 'text-sky-300'
+                  }`}
+                >
+                  {sim.isQueryZeroVector
+                    ? '||q̂||₂ = 0.0000 (영벡터)'
+                    : `||q̂||₂ = ${sim.queryNormalizedNorm.toFixed(4)} (매칭 ${queryActiveTerms.length}차원)`}
+                </div>
               </div>
+              {onNavigate && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('code-review', 'm3')}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/20 transition-colors cursor-pointer"
+                  >
+                    <Code2 className="h-3 w-3" aria-hidden="true" />
+                    <span>M3 검색 코드 보기</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('node-graph', 'search')}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-700 bg-[#0B1120] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-sky-500/50 hover:text-sky-200 transition-colors cursor-pointer"
+                  >
+                    <span>노드 그래프</span>
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1556,7 +2094,7 @@ export function PipelineSimulator() {
 
             {/* Step 2-2: Query Vectorization (Fixed IDF -> Raw TF-IDF -> L2 Unit Vector q̂) */}
             <div className="p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
                 <div>
                   <div className="font-mono text-xs font-semibold text-sky-400">
                     Step 2-2 · Query TF-IDF &amp; L2 Normalization (q̂)
@@ -1564,157 +2102,478 @@ export function PipelineSimulator() {
                   <h4 className="mt-1 text-base font-semibold text-slate-50">
                     고정 IDF 적용 및 검색어 단위 벡터(q̂) 변환
                   </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400 break-keep">
                     질의에서는 IDF를 새로 학습하지 않고 1단계에서 고정해 둔 Smooth IDF를 그대로 곱한 뒤, 벡터 크기(<code className="font-mono text-slate-300">||q||₂</code>)로 나누어 길이 1의 검색어 단위 벡터 <code className="font-mono text-sky-300">q̂</code>를 생성합니다.
                   </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                    <span>
+                      {matrixLayout === 'horizontal'
+                        ? `NumPy 실제 shape: q̂ (1×${sim.vocab.length}) · 열 폭 56px 압축`
+                        : `표시: q̂ᵀ (${sim.vocab.length}×1) · NumPy 실제 shape: (1, ${sim.vocab.length})`}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-700">·</span>
+                    <span className="text-sky-300/90">q_hat = (q_tf * idf) / ||q||₂</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
-                  {(() => {
-                    const qRawSq = formatSqSumTerms(queryActiveTerms.map((t) => t.rawTfidf));
-                    const qL2Sq = formatSqSumTerms(queryActiveTerms.map((t) => t.l2Weight));
-                    return (
-                      <>
-                        <span className="text-slate-400">
-                          ||q||₂ ={' '}
-                          <FormulaTooltip
-                            label="Query Raw 벡터 L2 크기 ||q||₂"
-                            formula={<span>||q||₂ = √({qRawSq.expr})</span>}
-                            steps={`= √(${qRawSq.sumSq.toFixed(4)})`}
-                            result={`= ${sim.queryRawNorm.toFixed(4)}`}
-                            accent="sky"
-                            className="text-slate-200"
-                          >
-                            {sim.queryRawNorm.toFixed(4)}
-                          </FormulaTooltip>
-                        </span>
-                        <span aria-hidden="true" className="text-slate-600">→</span>
-                        <span
-                          className={
-                            sim.isQueryZeroVector
-                              ? 'font-semibold text-rose-400'
-                              : 'font-semibold text-sky-300'
-                          }
-                        >
-                          ||q̂||₂ ={' '}
-                          <FormulaTooltip
-                            label="Query 단위 벡터 검증 ||q̂||₂"
-                            formula={
-                              sim.isQueryZeroVector ? (
-                                <span>매칭 단어 없음 → 영벡터 유지</span>
-                              ) : (
-                                <span>||q̂||₂ = √({qL2Sq.expr})</span>
-                              )
-                            }
-                            steps={
-                              sim.isQueryZeroVector ? undefined : `= √(${qL2Sq.sumSq.toFixed(4)})`
-                            }
-                            result={`= ${sim.queryNormalizedNorm.toFixed(4)}`}
-                            accent="sky"
-                          >
-                            {sim.queryNormalizedNorm.toFixed(4)}
-                          </FormulaTooltip>
-                          {sim.isQueryZeroVector ? ' (영벡터)' : ' (Unit)'}
-                        </span>
-                      </>
-                    );
-                  })()}
+
+                <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto shrink-0">
+                  <MatrixLayoutControls
+                    matrixLayout={matrixLayout}
+                    onChangeLayout={setMatrixLayout}
+                    headerStyle={headerStyle}
+                    onChangeHeaderStyle={setHeaderStyle}
+                    horizontalLabel={`가로 (1×${sim.vocab.length})`}
+                    verticalLabel={`세로 (${sim.vocab.length}×1)`}
+                  />
+
+                  <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllInStep22(false)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        !showAllInStep22
+                          ? 'bg-sky-500/20 text-sky-300'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      매칭 어휘만 ({queryActiveTerms.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllInStep22(true)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        showAllInStep22
+                          ? 'bg-slate-800 text-slate-100'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      전체 어휘 ({sim.termStats.length})
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {queryActiveTerms.length === 0 ? (
+              {queryActiveTerms.length === 0 && (
                 <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 font-mono text-xs text-rose-200">
                   학습 어휘와 일치하는 검색어 토큰이 없어 Raw TF-IDF = 0, ||q||₂ = 0 → 영벡터(q̂ = 0)
                   유지
-                </div>
-              ) : (
-                <div className="mt-4 overflow-x-auto rounded-lg border border-slate-800">
-                  <table className="w-full border-collapse text-right font-mono text-xs tabular-nums">
-                    <thead className="bg-[#0D1424] text-slate-400">
-                      <tr className="border-b border-slate-800">
-                        <th className="px-3 py-2.5 text-left font-medium">Idx</th>
-                        <th className="px-3 py-2.5 text-left font-medium">매칭 어휘</th>
-                        <th className="px-3 py-2.5 font-medium">Query TF</th>
-                        <th className="px-3 py-2.5 font-medium text-emerald-400">
-                          고정 Smooth IDF
-                        </th>
-                        <th className="px-3 py-2.5 font-medium">Raw TF-IDF (q)</th>
-                        <th className="px-3 py-2.5 font-medium text-sky-400">
-                          L2 단위 벡터 (q̂ = q / ||q||₂)
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {queryActiveTerms.map((item) => {
-                        const lnVal = Math.log((1 + activeDocs.length) / (1 + item.df));
-                        return (
-                          <tr key={`q-vec-${item.term}`} className="bg-[#090E1A]">
-                            <td className="px-3 py-2 text-left text-slate-500">{item.index}</td>
-                            <td className="px-3 py-2 text-left font-semibold text-sky-300">
-                              {item.term}
-                            </td>
-                            <td className="px-3 py-2 text-slate-200">{item.queryTf}</td>
-                            <td className="px-3 py-2 text-emerald-300">
-                              <FormulaTooltip
-                                label="Phase 1 고정 Smooth IDF"
-                                formula={
-                                  <span className="inline-flex items-center gap-1">
-                                    <span>idf({item.term}) = ln</span>
-                                    <MathParen>
-                                      <MathFrac
-                                        num={`1 + ${activeDocs.length}`}
-                                        den={`1 + ${item.df}`}
-                                      />
-                                    </MathParen>
-                                    <span>+ 1</span>
-                                  </span>
-                                }
-                                steps={`= ${lnVal.toFixed(4)} + 1 (Train 기준 고정)`}
-                                result={`= ${item.fixedIdf.toFixed(6)}`}
-                                accent="emerald"
-                              >
-                                {item.fixedIdf.toFixed(6)}
-                              </FormulaTooltip>
-                            </td>
-                            <td className="px-3 py-2 text-slate-200">
-                              <FormulaTooltip
-                                label={`Query Raw TF-IDF (${item.term})`}
-                                formula={
-                                  <span>
-                                    q[{item.term}] = {item.queryTf} × {item.fixedIdf.toFixed(4)}
-                                  </span>
-                                }
-                                result={`= ${item.rawTfidf.toFixed(4)}`}
-                                accent="sky"
-                              >
-                                {item.rawTfidf.toFixed(4)}
-                              </FormulaTooltip>
-                            </td>
-                            <td className="px-3 py-2 font-semibold text-sky-300">
-                              <FormulaTooltip
-                                label={`Query L2 정규화 (${item.term})`}
-                                formula={
-                                  <span className="inline-flex items-center gap-1">
-                                    <span>q̂[{item.term}] =</span>
-                                    <MathFrac
-                                      num={item.rawTfidf.toFixed(4)}
-                                      den={sim.queryRawNorm.toFixed(4)}
-                                    />
-                                  </span>
-                                }
-                                steps={`= q(${item.rawTfidf.toFixed(4)}) ÷ ||q||₂(${sim.queryRawNorm.toFixed(4)})`}
-                                result={`= ${item.l2Weight.toFixed(4)}`}
-                                accent="sky"
-                              >
-                                {item.l2Weight.toFixed(4)}
-                              </FormulaTooltip>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  {!showAllInStep22 && (
+                    <span className="ml-2 text-rose-300/80">
+                      (우측 [전체 어휘]를 선택하면 전체 {sim.vocab.length}차원 영벡터를 확인할 수 있습니다)
+                    </span>
+                  )}
                 </div>
               )}
+
+              {(queryActiveTerms.length > 0 || showAllInStep22) &&
+                (matrixLayout === 'horizontal' ? (
+                  <div className="mt-4 overflow-x-auto rounded-lg border border-slate-800">
+                    {(() => {
+                      const qRawSq = formatSqSumTerms(queryActiveTerms.map((t) => t.rawTfidf));
+                      const qL2Sq = formatSqSumTerms(queryActiveTerms.map((t) => t.l2Weight));
+                      const totalQueryTf = queryActiveTerms.reduce((acc, t) => acc + t.queryTf, 0);
+                      return (
+                        <table className="w-max min-w-full border-collapse text-right font-mono text-[11px] tabular-nums">
+                          <thead>
+                            <tr className="border-b border-slate-800 bg-[#0D1424] text-slate-400">
+                              <th className="sticky left-0 z-20 w-[112px] min-w-[112px] bg-[#0D1424] px-3 py-2 text-left align-bottom font-semibold text-slate-200 border-r border-slate-800">
+                                Query 단계
+                              </th>
+                              {step22Rows.map((item) => (
+                                <CompactTermHeaderCell
+                                  key={`s22h-th-${item.term}`}
+                                  index={item.index}
+                                  term={item.term}
+                                  inQuery={item.inQuery}
+                                  headerStyle={headerStyle}
+                                />
+                              ))}
+                              {headerStyle === 'angled' && (
+                                <th aria-hidden="true" className="w-8 min-w-8 bg-[#0D1424]" />
+                              )}
+                              <th className="sticky right-0 z-20 w-[116px] min-w-[116px] bg-[#0D1424] px-3 py-2 text-right align-bottom font-semibold text-sky-300 border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)] whitespace-nowrap">
+                                요약 / 노름
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/70">
+                            {/* Row 1: Query TF */}
+                            <tr className="bg-[#090E1A]">
+                              <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-medium text-slate-300 border-r border-slate-800 whitespace-nowrap">
+                                Query TF
+                              </td>
+                              {step22Rows.map((item) => {
+                                const isMatched = item.inQuery && item.queryTf > 0;
+                                return (
+                                  <td
+                                    key={`s22h-tf-${item.term}`}
+                                    className={`w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40 ${
+                                      isMatched ? 'font-semibold text-slate-100' : 'text-slate-700'
+                                    }`}
+                                  >
+                                    {item.queryTf}
+                                  </td>
+                                );
+                              })}
+                              {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                              <td className="sticky right-0 z-10 bg-[#0D1424] px-3 py-2 text-slate-300 whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)]">
+                                Σ {totalQueryTf}
+                              </td>
+                            </tr>
+
+                            {/* Row 2: Fixed Smooth IDF */}
+                            <tr className="bg-[#090E1A]">
+                              <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-medium text-emerald-400 border-r border-slate-800 whitespace-nowrap">
+                                고정 IDF
+                              </td>
+                              {step22Rows.map((item) => {
+                                const lnVal = Math.log((1 + activeDocs.length) / (1 + item.df));
+                                const isMatched = item.inQuery && item.queryTf > 0;
+                                return (
+                                  <td
+                                    key={`s22h-idf-${item.term}`}
+                                    className={`w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40 ${
+                                      isMatched ? 'text-emerald-300' : 'text-slate-600'
+                                    }`}
+                                  >
+                                    <FormulaTooltip
+                                      label="Phase 1 고정 Smooth IDF"
+                                      formula={
+                                        <span className="inline-flex items-center gap-1">
+                                          <span>idf({item.term}) = ln</span>
+                                          <MathParen>
+                                            <MathFrac
+                                              num={`1 + ${activeDocs.length}`}
+                                              den={`1 + ${item.df}`}
+                                            />
+                                          </MathParen>
+                                          <span>+ 1</span>
+                                        </span>
+                                      }
+                                      steps={`= ${lnVal.toFixed(4)} + 1 (Train 기준 고정)`}
+                                      result={`= ${item.fixedIdf.toFixed(6)}`}
+                                      accent="emerald"
+                                    >
+                                      {item.fixedIdf.toFixed(3)}
+                                    </FormulaTooltip>
+                                  </td>
+                                );
+                              })}
+                              {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                              <td className="sticky right-0 z-10 bg-[#0D1424] px-3 py-2 text-slate-500 whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)]">
+                                Train 고정
+                              </td>
+                            </tr>
+
+                            {/* Row 3: Raw TF-IDF (q) */}
+                            <tr className="bg-[#090E1A]">
+                              <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-medium text-slate-200 border-r border-slate-800 whitespace-nowrap">
+                                Raw (q)
+                              </td>
+                              {step22Rows.map((item) => {
+                                const isMatched = item.inQuery && item.queryTf > 0;
+                                return (
+                                  <td
+                                    key={`s22h-raw-${item.term}`}
+                                    className="w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40"
+                                  >
+                                    {isMatched ? (
+                                      <FormulaTooltip
+                                        label={`Query Raw TF-IDF (${item.term})`}
+                                        formula={
+                                          <span>
+                                            q[{item.term}] = {item.queryTf} ×{' '}
+                                            {item.fixedIdf.toFixed(4)}
+                                          </span>
+                                        }
+                                        result={`= ${item.rawTfidf.toFixed(4)}`}
+                                        accent="sky"
+                                        className="text-slate-100"
+                                      >
+                                        {item.rawTfidf.toFixed(4)}
+                                      </FormulaTooltip>
+                                    ) : (
+                                      <span className="text-slate-700">0</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                              {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                              <td className="sticky right-0 z-10 bg-[#0D1424] px-3 py-2 font-semibold text-slate-200 whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)]">
+                                <FormulaTooltip
+                                  label="Query Raw 벡터 L2 크기 ||q||₂"
+                                  formula={<span>||q||₂ = √({qRawSq.expr})</span>}
+                                  steps={`= √(${qRawSq.sumSq.toFixed(4)})`}
+                                  result={`= ${sim.queryRawNorm.toFixed(4)}`}
+                                  accent="sky"
+                                >
+                                  ||q||₂ = {sim.queryRawNorm.toFixed(4)}
+                                </FormulaTooltip>
+                              </td>
+                            </tr>
+
+                            {/* Row 4: L2 Unit Vector (q̂) */}
+                            <tr className="bg-sky-950/20">
+                              <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-semibold text-sky-300 border-r border-slate-800 whitespace-nowrap">
+                                단위 벡터 (q̂)
+                              </td>
+                              {step22Rows.map((item) => {
+                                const isMatched = item.inQuery && item.queryTf > 0;
+                                return (
+                                  <td
+                                    key={`s22h-l2-${item.term}`}
+                                    className="w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40"
+                                    style={
+                                      isMatched
+                                        ? {
+                                            backgroundColor: `rgba(56, 189, 248, ${(Math.max(0.1, item.l2Weight) * 0.24).toFixed(3)})`,
+                                          }
+                                        : undefined
+                                    }
+                                  >
+                                    {isMatched ? (
+                                      <FormulaTooltip
+                                        label={`Query L2 정규화 (${item.term})`}
+                                        formula={
+                                          <span className="inline-flex items-center gap-1">
+                                            <span>q̂[{item.term}] =</span>
+                                            <MathFrac
+                                              num={item.rawTfidf.toFixed(4)}
+                                              den={sim.queryRawNorm.toFixed(4)}
+                                            />
+                                          </span>
+                                        }
+                                        steps={`= q(${item.rawTfidf.toFixed(4)}) ÷ ||q||₂(${sim.queryRawNorm.toFixed(4)})`}
+                                        result={`= ${item.l2Weight.toFixed(4)}`}
+                                        accent="sky"
+                                        className="font-semibold text-sky-200"
+                                      >
+                                        {item.l2Weight.toFixed(4)}
+                                      </FormulaTooltip>
+                                    ) : (
+                                      <span className="text-slate-700">0</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                              {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                              <td
+                                className={`sticky right-0 z-10 bg-[#0D1424] px-3 py-2 font-semibold whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)] ${
+                                  sim.isQueryZeroVector ? 'text-rose-400' : 'text-sky-300'
+                                }`}
+                              >
+                                <FormulaTooltip
+                                  label="Query 단위 벡터 검증 ||q̂||₂"
+                                  formula={
+                                    sim.isQueryZeroVector ? (
+                                      <span>매칭 단어 없음 → 영벡터 유지</span>
+                                    ) : (
+                                      <span>||q̂||₂ = √({qL2Sq.expr})</span>
+                                    )
+                                  }
+                                  steps={
+                                    sim.isQueryZeroVector
+                                      ? undefined
+                                      : `= √(${qL2Sq.sumSq.toFixed(4)})`
+                                  }
+                                  result={`= ${sim.queryNormalizedNorm.toFixed(4)}`}
+                                  accent="sky"
+                                >
+                                  ||q̂||₂ = {sim.queryNormalizedNorm.toFixed(4)}
+                                </FormulaTooltip>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="mt-4 max-h-[340px] overflow-auto rounded-lg border border-slate-800">
+                    <table className="w-full border-collapse text-right font-mono text-xs tabular-nums">
+                      <thead className="sticky top-0 z-10 bg-[#0D1424] text-slate-400">
+                        <tr className="border-b border-slate-800">
+                          <th className="px-3 py-2.5 text-left font-medium">Idx</th>
+                          <th className="px-3 py-2.5 text-left font-medium">어휘</th>
+                          <th className="px-3 py-2.5 font-medium">Query TF</th>
+                          <th className="px-3 py-2.5 font-medium text-emerald-400">
+                            고정 Smooth IDF
+                          </th>
+                          <th className="px-3 py-2.5 font-medium">Raw TF-IDF (q)</th>
+                          <th className="px-3 py-2.5 font-medium text-sky-400">
+                            L2 단위 벡터 (q̂ = q / ||q||₂)
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {step22Rows.map((item) => {
+                          const lnVal = Math.log((1 + activeDocs.length) / (1 + item.df));
+                          const isMatched = item.inQuery && item.queryTf > 0;
+                          return (
+                            <tr
+                              key={`q-vec-${item.term}`}
+                              className={`bg-[#090E1A] hover:bg-slate-900/60 ${
+                                isMatched ? '' : 'text-slate-700'
+                              }`}
+                            >
+                              <td className="px-3 py-2 text-left text-slate-500">{item.index}</td>
+                              <td
+                                className={`px-3 py-2 text-left ${
+                                  isMatched ? 'font-semibold text-sky-300' : 'text-slate-600'
+                                }`}
+                              >
+                                {item.term}
+                              </td>
+                              <td
+                                className={`px-3 py-2 ${
+                                  isMatched ? 'text-slate-200' : 'text-slate-700'
+                                }`}
+                              >
+                                {item.queryTf}
+                              </td>
+                              <td
+                                className={`px-3 py-2 ${
+                                  isMatched ? 'text-emerald-300' : 'text-slate-600'
+                                }`}
+                              >
+                                <FormulaTooltip
+                                  label="Phase 1 고정 Smooth IDF"
+                                  formula={
+                                    <span className="inline-flex items-center gap-1">
+                                      <span>idf({item.term}) = ln</span>
+                                      <MathParen>
+                                        <MathFrac
+                                          num={`1 + ${activeDocs.length}`}
+                                          den={`1 + ${item.df}`}
+                                        />
+                                      </MathParen>
+                                      <span>+ 1</span>
+                                    </span>
+                                  }
+                                  steps={`= ${lnVal.toFixed(4)} + 1 (Train 기준 고정)`}
+                                  result={`= ${item.fixedIdf.toFixed(6)}`}
+                                  accent="emerald"
+                                >
+                                  {item.fixedIdf.toFixed(6)}
+                                </FormulaTooltip>
+                              </td>
+                              <td
+                                className={`px-3 py-2 ${
+                                  isMatched ? 'text-slate-200' : 'text-slate-700'
+                                }`}
+                              >
+                                {isMatched ? (
+                                  <FormulaTooltip
+                                    label={`Query Raw TF-IDF (${item.term})`}
+                                    formula={
+                                      <span>
+                                        q[{item.term}] = {item.queryTf} × {item.fixedIdf.toFixed(4)}
+                                      </span>
+                                    }
+                                    result={`= ${item.rawTfidf.toFixed(4)}`}
+                                    accent="sky"
+                                  >
+                                    {item.rawTfidf.toFixed(4)}
+                                  </FormulaTooltip>
+                                ) : (
+                                  <span>0</span>
+                                )}
+                              </td>
+                              <td
+                                className={`px-3 py-2 ${
+                                  isMatched ? 'font-semibold text-sky-300' : 'text-slate-700'
+                                }`}
+                                style={
+                                  isMatched
+                                    ? {
+                                        backgroundColor: `rgba(56, 189, 248, ${(Math.max(0.08, item.l2Weight) * 0.18).toFixed(3)})`,
+                                      }
+                                    : undefined
+                                }
+                              >
+                                {isMatched ? (
+                                  <FormulaTooltip
+                                    label={`Query L2 정규화 (${item.term})`}
+                                    formula={
+                                      <span className="inline-flex items-center gap-1">
+                                        <span>q̂[{item.term}] =</span>
+                                        <MathFrac
+                                          num={item.rawTfidf.toFixed(4)}
+                                          den={sim.queryRawNorm.toFixed(4)}
+                                        />
+                                      </span>
+                                    }
+                                    steps={`= q(${item.rawTfidf.toFixed(4)}) ÷ ||q||₂(${sim.queryRawNorm.toFixed(4)})`}
+                                    result={`= ${item.l2Weight.toFixed(4)}`}
+                                    accent="sky"
+                                  >
+                                    {item.l2Weight.toFixed(4)}
+                                  </FormulaTooltip>
+                                ) : (
+                                  <span>0</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="sticky bottom-0 z-10 bg-[#0D1424] text-slate-200 shadow-[0_-1px_0_0_rgba(51,65,85,0.8)]">
+                        {(() => {
+                          const qRawSq = formatSqSumTerms(queryActiveTerms.map((t) => t.rawTfidf));
+                          const qL2Sq = formatSqSumTerms(queryActiveTerms.map((t) => t.l2Weight));
+                          return (
+                            <tr>
+                              <td colSpan={2} className="px-3 py-2.5 text-left font-semibold text-sky-300">
+                                L2 크기 검증 (||q||₂ → ||q̂||₂)
+                              </td>
+                              <td className="px-3 py-2.5 text-slate-400">
+                                Σ {queryActiveTerms.reduce((acc, t) => acc + t.queryTf, 0)}
+                              </td>
+                              <td className="px-3 py-2.5 text-slate-500">Train 고정</td>
+                              <td className="px-3 py-2.5 font-semibold text-slate-200">
+                                <FormulaTooltip
+                                  label="Query Raw 벡터 L2 크기 ||q||₂"
+                                  formula={<span>||q||₂ = √({qRawSq.expr})</span>}
+                                  steps={`= √(${qRawSq.sumSq.toFixed(4)})`}
+                                  result={`= ${sim.queryRawNorm.toFixed(4)}`}
+                                  accent="sky"
+                                >
+                                  ||q||₂ = {sim.queryRawNorm.toFixed(4)}
+                                </FormulaTooltip>
+                              </td>
+                              <td
+                                className={`px-3 py-2.5 font-semibold ${
+                                  sim.isQueryZeroVector ? 'text-rose-400' : 'text-sky-300'
+                                }`}
+                              >
+                                <FormulaTooltip
+                                  label="Query 단위 벡터 검증 ||q̂||₂"
+                                  formula={
+                                    sim.isQueryZeroVector ? (
+                                      <span>매칭 단어 없음 → 영벡터 유지</span>
+                                    ) : (
+                                      <span>||q̂||₂ = √({qL2Sq.expr})</span>
+                                    )
+                                  }
+                                  steps={
+                                    sim.isQueryZeroVector
+                                      ? undefined
+                                      : `= √(${qL2Sq.sumSq.toFixed(4)})`
+                                  }
+                                  result={`= ${sim.queryNormalizedNorm.toFixed(4)}`}
+                                  accent="sky"
+                                >
+                                  ||q̂||₂ = {sim.queryNormalizedNorm.toFixed(4)}
+                                  {sim.isQueryZeroVector ? ' (영벡터)' : ' (Unit)'}
+                                </FormulaTooltip>
+                              </td>
+                            </tr>
+                          );
+                        })()}
+                      </tfoot>
+                    </table>
+                  </div>
+                ))}
 
               <StepCodeAccordion
                 stepId="step2-2"
@@ -1784,6 +2643,369 @@ export function PipelineSimulator() {
                   </div>
                 </div>
               )}
+
+              {/* Dot-Product Contribution Comparison Table (D̂ · q̂) */}
+              <div className="mt-5 rounded-lg border border-slate-800/90 bg-[#090E1A]/60 p-4">
+                <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-100">
+                      문서별 내적 기여도 비교 표 (d̂[t] × q̂[t])
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                      <span>
+                        {matrixLayout === 'horizontal'
+                          ? `NumPy 연산: D̂ ⊙ q̂ (${activeDocs.length}×${sim.vocab.length}) · 열 폭 56px 압축`
+                          : `표시: (D̂ ⊙ q̂)ᵀ (${sim.vocab.length}×${activeDocs.length})`}
+                      </span>
+                      <span aria-hidden="true" className="text-slate-700">·</span>
+                      <span className="text-sky-300/90">scores = D_hat @ q_hat</span>
+                      <span aria-hidden="true" className="text-slate-700">·</span>
+                      <span>
+                        {matrixLayout === 'horizontal'
+                          ? '행 합계 = 하단 랭킹 코사인 유사도'
+                          : '열 합계 = 하단 랭킹 코사인 유사도'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto shrink-0">
+                    <MatrixLayoutControls
+                      matrixLayout={matrixLayout}
+                      onChangeLayout={setMatrixLayout}
+                      headerStyle={headerStyle}
+                      onChangeHeaderStyle={setHeaderStyle}
+                      horizontalLabel={`가로 (${activeDocs.length}×${sim.vocab.length})`}
+                      verticalLabel={`세로 (${sim.vocab.length}×${activeDocs.length})`}
+                    />
+
+                    <div className="inline-flex rounded-lg bg-[#090E1A] p-1 border border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllInStep23(false)}
+                        className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                          !showAllInStep23
+                            ? 'bg-sky-500/20 text-sky-300'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        매칭 어휘만 ({queryActiveTerms.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllInStep23(true)}
+                        className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                          showAllInStep23
+                            ? 'bg-slate-800 text-slate-100'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        전체 어휘 ({sim.termStats.length})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {matrixLayout === 'horizontal' ? (
+                  <div className="mt-3 overflow-x-auto rounded-lg border border-slate-800">
+                    {step23Rows.length === 0 ? (
+                      <div className="bg-[#090E1A] px-4 py-6 text-center font-mono text-xs text-slate-500">
+                        매칭된 어휘가 없어 모든 차원의 내적 기여가 0입니다. [전체 어휘]를 선택해
+                        전체 {sim.vocab.length}차원 영벡터 내적을 확인할 수 있습니다.
+                      </div>
+                    ) : (
+                      <table className="w-max min-w-full border-collapse text-right font-mono text-[11px] tabular-nums">
+                        <thead>
+                          <tr className="border-b border-slate-800 bg-[#0D1424] text-slate-400">
+                            <th className="sticky left-0 z-20 w-[86px] min-w-[86px] bg-[#0D1424] px-3 py-2 text-left align-bottom font-semibold text-slate-200 border-r border-slate-800">
+                              벡터 / 문서
+                            </th>
+                            {step23Rows.map((row) => (
+                              <CompactTermHeaderCell
+                                key={`s23h-th-${row.term}`}
+                                index={row.index}
+                                term={row.term}
+                                inQuery={row.inQuery}
+                                headerStyle={headerStyle}
+                              />
+                            ))}
+                            {headerStyle === 'angled' && (
+                              <th aria-hidden="true" className="w-8 min-w-8 bg-[#0D1424]" />
+                            )}
+                            <th className="sticky right-0 z-20 w-[104px] min-w-[104px] bg-[#0D1424] px-3 py-2 text-right align-bottom font-semibold text-sky-300 border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)] whitespace-nowrap">
+                              합계 (코사인)
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70">
+                          {/* Reference Row: q̂ */}
+                          <tr className="bg-sky-950/25">
+                            <td className="sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-semibold text-sky-300 border-r border-slate-800 whitespace-nowrap">
+                              q̂ (Query)
+                            </td>
+                            {step23Rows.map((row) => (
+                              <td
+                                key={`s23h-q-${row.term}`}
+                                className={`w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40 ${
+                                  row.qWeight > 0 ? 'font-semibold text-sky-300' : 'text-slate-700'
+                                }`}
+                              >
+                                {row.qWeight > 0 ? row.qWeight.toFixed(4) : '0'}
+                              </td>
+                            ))}
+                            {headerStyle === 'angled' && <td aria-hidden="true" className="w-8" />}
+                            <td className="sticky right-0 z-10 bg-[#0D1424] px-3 py-2 text-slate-400 whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)]">
+                              ||q̂||₂={sim.queryNormalizedNorm.toFixed(2)}
+                            </td>
+                          </tr>
+
+                          {/* Document Contribution Rows: D1..D5 */}
+                          {sim.documents.map((doc) => {
+                            const isTop = topRankedPositiveDocId === doc.docId;
+                            const isPos = doc.cosineScore > 0;
+                            return (
+                              <tr
+                                key={`s23h-doc-${doc.docId}`}
+                                className="bg-[#090E1A] hover:bg-slate-900/50"
+                              >
+                                <td
+                                  className={`sticky left-0 z-10 bg-[#0D1424] px-3 py-2 text-left font-semibold border-r border-slate-800 whitespace-nowrap ${
+                                    isTop
+                                      ? 'text-emerald-300'
+                                      : isPos
+                                      ? 'text-sky-200'
+                                      : 'text-slate-500'
+                                  }`}
+                                >
+                                  {doc.label} 기여
+                                </td>
+                                {step23Rows.map((row) => {
+                                  const cell = row.docContribs[doc.docId - 1];
+                                  const prod = cell?.product ?? 0;
+                                  const docW = cell?.docWeight ?? 0;
+                                  return (
+                                    <td
+                                      key={`s23h-${doc.docId}-${row.term}`}
+                                      className="w-[56px] min-w-[56px] px-1.5 py-2 whitespace-nowrap border-l border-slate-800/40"
+                                      style={
+                                        prod > 0
+                                          ? {
+                                              backgroundColor: isTop
+                                                ? `rgba(16, 185, 129, ${(Math.max(0.12, prod) * 0.36).toFixed(3)})`
+                                                : `rgba(56, 189, 248, ${(Math.max(0.1, prod) * 0.3).toFixed(3)})`,
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      {prod > 0 ? (
+                                        <FormulaTooltip
+                                          label={`내적 기여 (${doc.label}, ${row.term})`}
+                                          formula={
+                                            <span>
+                                              d̂[{doc.label}, {row.term}] × q̂[{row.term}] ={' '}
+                                              {docW.toFixed(4)} × {row.qWeight.toFixed(4)}
+                                            </span>
+                                          }
+                                          result={`= ${prod.toFixed(4)}`}
+                                          accent={isTop ? 'emerald' : 'sky'}
+                                          className={
+                                            isTop
+                                              ? 'font-semibold text-emerald-200'
+                                              : 'font-semibold text-sky-200'
+                                          }
+                                        >
+                                          {prod.toFixed(4)}
+                                        </FormulaTooltip>
+                                      ) : (
+                                        <span className="text-slate-700">0</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                                {headerStyle === 'angled' && (
+                                  <td aria-hidden="true" className="w-8" />
+                                )}
+                                <td
+                                  className={`sticky right-0 z-10 bg-[#0D1424] px-3 py-2 font-bold whitespace-nowrap border-l border-slate-800 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.65)] ${
+                                    isTop
+                                      ? 'text-emerald-300'
+                                      : isPos
+                                      ? 'text-sky-300'
+                                      : 'text-slate-600'
+                                  }`}
+                                >
+                                  <FormulaTooltip
+                                    label={`${doc.label} 코사인 유사도 합계 (d̂ · q̂)`}
+                                    formula={
+                                      doc.contributions.length > 0 ? (
+                                        <span>
+                                          Σ ={' '}
+                                          {doc.contributions
+                                            .map((c) => c.product.toFixed(4))
+                                            .join(' + ')}
+                                        </span>
+                                      ) : (
+                                        <span>공통 매칭 차원 0개 → 합계 0</span>
+                                      )
+                                    }
+                                    result={`= ${doc.cosineScore.toFixed(4)}`}
+                                    accent={isTop ? 'emerald' : 'sky'}
+                                  >
+                                    {doc.cosineScore.toFixed(4)}
+                                  </FormulaTooltip>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-3 max-h-[340px] overflow-auto rounded-lg border border-slate-800">
+                    <table className="w-full border-collapse text-right font-mono text-xs tabular-nums">
+                      <thead className="sticky top-0 z-10 bg-[#0D1424] text-slate-400">
+                        <tr className="border-b border-slate-800">
+                          <th className="px-3 py-2.5 text-left font-medium">Idx</th>
+                          <th className="px-3 py-2.5 text-left font-medium">Term</th>
+                          <th className="px-2.5 py-2.5 font-medium text-sky-400">q̂</th>
+                          {sim.documents.map((doc) => (
+                            <th
+                              key={`s23-th-${doc.docId}`}
+                              className={`px-2.5 py-2.5 font-medium ${
+                                topRankedPositiveDocId === doc.docId
+                                  ? 'text-emerald-300'
+                                  : 'text-slate-300'
+                              }`}
+                            >
+                              {doc.label} 기여
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {step23Rows.length === 0 ? (
+                          <tr className="bg-[#090E1A]">
+                            <td
+                              colSpan={3 + sim.documents.length}
+                              className="px-4 py-6 text-center text-xs text-slate-500"
+                            >
+                              매칭된 어휘가 없어 모든 차원의 내적 기여가 0입니다. [전체 어휘]를 선택해
+                              전체 {sim.vocab.length}차원 영벡터 내적을 확인할 수 있습니다.
+                            </td>
+                          </tr>
+                        ) : (
+                          step23Rows.map((row) => (
+                            <tr
+                              key={`s23-row-${row.term}`}
+                              className="bg-[#090E1A] hover:bg-slate-900/60"
+                            >
+                              <td className="px-3 py-2 text-left text-slate-500">{row.index}</td>
+                              <td
+                                className={`px-3 py-2 text-left ${
+                                  row.inQuery ? 'font-semibold text-sky-300' : 'text-slate-600'
+                                }`}
+                              >
+                                {row.term}
+                              </td>
+                              <td
+                                className={`px-2.5 py-2 ${
+                                  row.qWeight > 0 ? 'font-medium text-sky-300' : 'text-slate-700'
+                                }`}
+                              >
+                                {row.qWeight > 0 ? row.qWeight.toFixed(4) : '0'}
+                              </td>
+                              {row.docContribs.map((cell) => (
+                                <td
+                                  key={`s23-${row.term}-d${cell.docId}`}
+                                  className="px-2.5 py-2"
+                                  style={
+                                    cell.product > 0
+                                      ? {
+                                          backgroundColor:
+                                            topRankedPositiveDocId === cell.docId
+                                              ? `rgba(16, 185, 129, ${(Math.max(0.12, cell.product) * 0.34).toFixed(3)})`
+                                              : `rgba(56, 189, 248, ${(Math.max(0.1, cell.product) * 0.28).toFixed(3)})`,
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {cell.product > 0 ? (
+                                    <FormulaTooltip
+                                      label={`내적 기여 (${cell.label}, ${row.term})`}
+                                      formula={
+                                        <span>
+                                          d̂[{cell.label}, {row.term}] × q̂[{row.term}] ={' '}
+                                          {cell.docWeight.toFixed(4)} × {row.qWeight.toFixed(4)}
+                                        </span>
+                                      }
+                                      result={`= ${cell.product.toFixed(4)}`}
+                                      accent={
+                                        topRankedPositiveDocId === cell.docId ? 'emerald' : 'sky'
+                                      }
+                                      className={
+                                        topRankedPositiveDocId === cell.docId
+                                          ? 'font-semibold text-emerald-200'
+                                          : 'font-semibold text-sky-200'
+                                      }
+                                    >
+                                      {cell.product.toFixed(4)}
+                                    </FormulaTooltip>
+                                  ) : (
+                                    <span className="text-slate-700">0</span>
+                                  )}
+                                </td>
+                              ))}
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                      <tfoot className="sticky bottom-0 z-10 bg-[#0D1424] text-slate-200 shadow-[0_-1px_0_0_rgba(51,65,85,0.8)]">
+                        <tr>
+                          <td colSpan={3} className="px-3 py-2.5 text-left font-semibold text-sky-300">
+                            합계 (= 코사인 유사도)
+                          </td>
+                          {sim.documents.map((doc) => {
+                            const isTop = topRankedPositiveDocId === doc.docId;
+                            const isPos = doc.cosineScore > 0;
+                            return (
+                              <td
+                                key={`s23-sum-${doc.docId}`}
+                                className={`px-2.5 py-2.5 font-bold ${
+                                  isTop
+                                    ? 'text-emerald-300'
+                                    : isPos
+                                    ? 'text-sky-300'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                <FormulaTooltip
+                                  label={`${doc.label} 코사인 유사도 합계 (d̂ · q̂)`}
+                                  formula={
+                                    doc.contributions.length > 0 ? (
+                                      <span>
+                                        Σ ={' '}
+                                        {doc.contributions
+                                          .map((c) => c.product.toFixed(4))
+                                          .join(' + ')}
+                                      </span>
+                                    ) : (
+                                      <span>공통 매칭 차원 0개 → 합계 0</span>
+                                    )
+                                  }
+                                  result={`= ${doc.cosineScore.toFixed(4)}`}
+                                  accent={isTop ? 'emerald' : 'sky'}
+                                >
+                                  {doc.cosineScore.toFixed(4)}
+                                </FormulaTooltip>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
 
               {/* Zero-Vector Query Exception */}
               {sim.isQueryZeroVector ? (

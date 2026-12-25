@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ArrowRight,
+  Code2,
   FileText,
   ExternalLink,
   ChevronDown,
@@ -14,8 +16,48 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { PPT_PDF_URL } from '../data/projectData';
+import type { DeepLinkIntent, NavigatePageFn, PageId, PageSubTarget } from '../data/navigationData';
 
 type DeepDiveTab = 'csr' | 'scaling' | 'geometry' | 'roadmap';
+
+interface EngineeringDeepDiveSectionProps {
+  onNavigate?: NavigatePageFn;
+  deepLinkIntent?: DeepLinkIntent | null;
+}
+
+const TAB_DEEP_LINKS: Record<
+  DeepDiveTab,
+  { note: string; links: { label: string; page: PageId; subTarget?: PageSubTarget; isCode?: boolean }[] }
+> = {
+  csr: {
+    note: 'CSR 희소 변환이 실제 분류기 학습과 테스트 성능에 어떻게 적용되는지 코드와 실측에서 확인하세요.',
+    links: [
+      { label: '06 M4 분류기 코드 (CSR)', page: 'code-review', subTarget: 'm4', isCode: true },
+      { label: '07 분류 성능 실측', page: 'benchmarks', subTarget: 'classifier' },
+    ],
+  },
+  scaling: {
+    note: 'Raw·Log·Double TF와 BM25 Okapi의 실제 NumPy 구현 코드 및 4범주 비교 실측으로 이동할 수 있습니다.',
+    links: [
+      { label: '06 Bonus TF·BM25 코드', page: 'code-review', subTarget: 'bonus', isCode: true },
+      { label: '07 TF·BM25 실측 비교', page: 'benchmarks', subTarget: 'tf-bm25' },
+    ],
+  },
+  geometry: {
+    note: '고차원 코사인 내적과 Top-K 정렬이 구현된 M3 검색 모듈과 실시간 노드 그래프를 함께 탐색하세요.',
+    links: [
+      { label: '06 M3 검색·Top-K 코드', page: 'code-review', subTarget: 'm3', isCode: true },
+      { label: '05 검색 노드 그래프', page: 'node-graph', subTarget: 'search' },
+    ],
+  },
+  roadmap: {
+    note: 'BoW 어휘 중첩 한계가 실제 오분류 5건에 미친 영향과 전체 5단계 파이프라인을 다시 비교해보세요.',
+    links: [
+      { label: '07 오분류 5건 실측', page: 'benchmarks', subTarget: 'misclassified' },
+      { label: '02 아키텍처 5단계', page: 'architecture' },
+    ],
+  },
+};
 
 const CSR_MATRIX: number[][] = [
   [0, 0, 0.85, 0],
@@ -59,7 +101,10 @@ const TAB_ITEMS: { id: DeepDiveTab; label: string; shortLabel: string; icon: Rea
   },
 ];
 
-export const EngineeringDeepDiveSection: React.FC = () => {
+export const EngineeringDeepDiveSection: React.FC<EngineeringDeepDiveSectionProps> = ({
+  onNavigate,
+  deepLinkIntent,
+}) => {
   const [activeTab, setActiveTab] = useState<DeepDiveTab>('csr');
   const [showPdfPreview, setShowPdfPreview] = useState(false);
 
@@ -70,19 +115,34 @@ export const EngineeringDeepDiveSection: React.FC = () => {
   const [inspectTf, setInspectTf] = useState<number>(5);
   const [partitioned, setPartitioned] = useState<boolean>(true);
 
+  useEffect(() => {
+    if (!deepLinkIntent || deepLinkIntent.page !== 'engineering') return;
+    const target = deepLinkIntent.subTarget;
+    if (
+      target === 'csr' ||
+      target === 'scaling' ||
+      target === 'geometry' ||
+      target === 'roadmap'
+    ) {
+      setActiveTab(target);
+    }
+  }, [deepLinkIntent]);
+
+  const tabMeta = TAB_DEEP_LINKS[activeTab];
+
   return (
-    <section id="engineering" className="py-20 lg:py-24 border-t border-slate-800/80">
-      <div className="mx-auto max-w-[1200px] px-6">
+    <section id="engineering" className="pt-6 pb-12 lg:pt-8 lg:pb-14">
+      <div className="mx-auto max-w-[1280px] px-6">
         {/* Section Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-7">
           <div className="max-w-3xl">
-            <p className="text-xs font-mono uppercase tracking-widest text-sky-400 mb-3">
-              Design Review · Engineering Deep Dive
+            <p className="font-mono text-xs font-medium text-sky-400 mb-2">
+              08 / 08 · 확장 로드맵 · Design Review &amp; Engineering Deep Dive
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-50 text-balance">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-50 break-keep">
               대규모 코퍼스 설계 심화 &amp; 차세대 아키텍처 로드맵
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
+            </h1>
+            <p className="mt-2.5 text-sm sm:text-[15px] text-slate-400 leading-relaxed break-keep">
               17장 기술 설계 리뷰 발표 자료에서 도출한 핵심 병목 분석(Dense OOM·CSR 3배열 압축),
               TF/BM25 포화 수학, 고차원 직교성, <span className="font-mono text-slate-200">np.partition</span> 선형 Top-K
               및 Dense Bi-encoder 진화 로드맵을 인터랙티브 도식으로 정리했습니다.
@@ -100,7 +160,7 @@ export const EngineeringDeepDiveSection: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowPdfPreview((prev) => !prev)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-700 bg-slate-900/70 hover:bg-slate-800/80 text-slate-200 text-sm font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-700 bg-slate-900/70 hover:bg-slate-800/80 text-slate-200 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
             >
               <FileText className="w-4 h-4 text-sky-400" />
               <span>{showPdfPreview ? '슬라이드 미리보기 닫기' : '발표 PDF 미리보기 (17p)'}</span>
@@ -162,7 +222,7 @@ export const EngineeringDeepDiveSection: React.FC = () => {
         <div
           role="tablist"
           aria-label="심화 설계 주제 선택"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-8"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4"
         >
           {TAB_ITEMS.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -182,7 +242,7 @@ export const EngineeringDeepDiveSection: React.FC = () => {
                 <span className={isActive ? 'text-sky-400 shrink-0' : 'text-slate-500 shrink-0'}>
                   {tab.icon}
                 </span>
-                <span className="text-xs sm:text-sm font-medium leading-snug">
+                <span className="text-xs sm:text-sm font-medium leading-snug break-keep">
                   <span className="hidden sm:inline">{tab.label}</span>
                   <span className="sm:hidden">{tab.shortLabel}</span>
                 </span>
@@ -190,6 +250,31 @@ export const EngineeringDeepDiveSection: React.FC = () => {
             );
           })}
         </div>
+
+        {/* Tab-Aware Cross-Page Deep Link Bar */}
+        {onNavigate && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-slate-800/90 bg-[#0D1424]/85 px-4 py-2.5 text-xs">
+            <span className="text-slate-400 break-keep">{tabMeta.note}</span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {tabMeta.links.map((link) => (
+                <button
+                  key={`${activeTab}-${link.page}-${link.subTarget ?? 'base'}`}
+                  type="button"
+                  onClick={() => onNavigate(link.page, link.subTarget)}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    link.isCode
+                      ? 'border-sky-500/35 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20'
+                      : 'border-slate-700 bg-[#111827] text-slate-200 hover:border-emerald-400/50 hover:text-emerald-200'
+                  }`}
+                >
+                  {link.isCode && <Code2 className="h-3 w-3" aria-hidden="true" />}
+                  <span>{link.label}</span>
+                  {!link.isCode && <ArrowRight className="h-3 w-3" aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Tab Panels */}
         {activeTab === 'csr' && (
